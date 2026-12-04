@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { formatMoney, round2 } from "@/lib/calc";
 import { simpleCalculate } from "@/lib/simpleCalc";
@@ -40,12 +40,18 @@ export default function Calculator() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [showMfg, setShowMfg] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const savedCurrency = useRef("");
 
   const loadSettings = useCallback(async () => {
     try {
       const s = await api<PublicSettings>("/api/settings");
       setSettings(s);
-      setCurrency((c) => (c && s.currencies.some((x) => x.code === c) ? c : s.baseCurrency));
+      setCurrency((c) => {
+        const want = c || savedCurrency.current;
+        return want && s.currencies.some((x) => x.code === want) ? want : s.baseCurrency;
+      });
       setLoadError("");
     } catch (e: any) {
       setLoadError(e.message);
@@ -55,15 +61,27 @@ export default function Calculator() {
   useEffect(() => {
     loadSettings();
     api<{ admin: boolean }>("/api/admin/status").then((r) => setAdmin(r.admin)).catch(() => {});
+    // Restore the draft from the last visit (form values, currency, open sections)
     try {
-      const saved = localStorage.getItem(STORE_KEY);
-      if (saved) setF({ ...DEFAULTS, ...JSON.parse(saved) });
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved) {
+        const { _currency, _showMfg, _showBreakdown, ...form } = saved;
+        setF({ ...DEFAULTS, ...form });
+        if (_currency) savedCurrency.current = _currency;
+        if (typeof _showMfg === "boolean") setShowMfg(_showMfg);
+        if (typeof _showBreakdown === "boolean") setShowBreakdown(_showBreakdown);
+      }
     } catch {}
+    setDraftReady(true);
   }, [loadSettings]);
 
+  // Autosave the draft on every change (only after it has been restored, so defaults never overwrite it)
   useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(f)); } catch {}
-  }, [f]);
+    if (!draftReady) return;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...f, _currency: currency, _showMfg: showMfg, _showBreakdown: showBreakdown }));
+    } catch {}
+  }, [draftReady, f, currency, showMfg, showBreakdown]);
 
   // Select the whole value when a field gets focus, so typing replaces it.
   useEffect(() => {
@@ -195,31 +213,6 @@ export default function Calculator() {
           </section>
 
           <section className="card">
-            <h2>One item manufacturing cost</h2>
-            <div className="row2">
-              <label>
-                Labour cost per day ({base})
-                <input type="number" min="0" step="any" inputMode="decimal" value={f.labourPerDay} onChange={(e) => set("labourPerDay", e.target.value)} placeholder="0" />
-              </label>
-              <label>
-                Item count (per day)
-                <input type="number" min="0" step="1" inputMode="numeric" value={f.itemCount} onChange={(e) => set("itemCount", e.target.value)} placeholder="0" />
-              </label>
-            </div>
-            <label>
-              Base cost ({base})
-              <input type="number" min="0" step="any" inputMode="decimal" value={f.baseCost} onChange={(e) => set("baseCost", e.target.value)} placeholder="0" />
-            </label>
-            <div className="result-box">
-              <div>
-                <div className="rb-title">One item manufacture cost</div>
-                {r.itemCountMissing && <div className="formula">Enter the item count</div>}
-              </div>
-              <div className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</div>
-            </div>
-          </section>
-
-          <section className="card">
             <div className="card-head">
               <h2>Item size</h2>
               <select className="unit-mini" value={f.unit} onChange={(e) => changeUnit(e.target.value as Unit)} aria-label="Unit">
@@ -237,6 +230,38 @@ export default function Calculator() {
                 Length ({f.unit})
                 <input type="number" min="0" step="any" inputMode="decimal" value={f.length} onChange={(e) => set("length", e.target.value)} />
               </label>
+            </div>
+          </section>
+
+          <section className="card">
+            <button className="collapse-head" onClick={() => setShowMfg((v) => !v)} aria-expanded={showMfg}>
+              <h2>One item manufacturing cost</h2>
+              <span className="chev">{showMfg ? "▲" : "▼"}</span>
+            </button>
+            {showMfg && (
+              <div className="collapse-body">
+                <div className="row2">
+                  <label>
+                    Labour cost per day ({base})
+                    <input type="number" min="0" step="any" inputMode="decimal" value={f.labourPerDay} onChange={(e) => set("labourPerDay", e.target.value)} placeholder="0" />
+                  </label>
+                  <label>
+                    Item count (per day)
+                    <input type="number" min="0" step="1" inputMode="numeric" value={f.itemCount} onChange={(e) => set("itemCount", e.target.value)} placeholder="0" />
+                  </label>
+                </div>
+                <label>
+                  Base cost ({base})
+                  <input type="number" min="0" step="any" inputMode="decimal" value={f.baseCost} onChange={(e) => set("baseCost", e.target.value)} placeholder="0" />
+                </label>
+              </div>
+            )}
+            <div className="result-box">
+              <div>
+                <div className="rb-title">One item manufacture cost</div>
+                {r.itemCountMissing && <div className="formula">Enter the item count</div>}
+              </div>
+              <div className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</div>
             </div>
           </section>
 

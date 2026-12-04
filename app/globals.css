@@ -223,8 +223,8 @@ html { -webkit-text-size-adjust: 100%; }
 .size-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end; }
 .seg.three { grid-template-columns: repeat(3, 1fr); min-width: 150px; }
 .price-formula { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
-.pf-label { font-size: 0.85rem; color: var(--muted); }
-.pf-label b { color: var(--ink); font-size: 1rem; }
+.pf-label { font-size: 0.9rem; font-weight: 600; color: var(--accent); }
+.pf-label b { color: var(--accent); font-size: 1.35rem; font-weight: 800; }
 .pf-input { width: 110px; }
 .op { font-size: 1.4rem; font-weight: 700; color: var(--muted); }
 .discount-row { display: grid; grid-template-columns: 120px 1fr; gap: 10px; margin-top: -4px; }
@@ -251,3 +251,7 @@ select.unit-mini { width: auto; padding: 3px 24px 3px 8px; font-size: 0.8rem; bo
 .breakdown-toggle { border: none; background: none; color: var(--accent); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px 0 8px; }
 .breakdown-toggle:hover { text-decoration: underline; }
 .breakdown { margin-bottom: 4px; }
+.collapse-head { display: flex; width: 100%; justify-content: space-between; align-items: center; background: none; border: none; padding: 0; margin: 0 0 14px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.collapse-head h2 { margin: 0; }
+.collapse-head .chev { color: var(--accent); font-size: 0.85rem; }
+.collapse-head:hover h2 { color: var(--accent); }
