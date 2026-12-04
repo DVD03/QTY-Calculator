@@ -105,11 +105,18 @@ export default function QuoteHistory({ admin, currencies, onClose }: Props) {
                   <div>Markup</div><div>{open.multiplier}× {open.tierName ? `(${open.tierName})` : ""}</div>
                   <div>Net profit / unit</div><div>{m(open, open.netProfit)} ({round2(open.marginPct ?? 0).toFixed(1)}%)</div>
                   <div>Rates used</div>
+                  {open.costSnapshot?.mode === "simple" ? (
+                  <div className="tiny">
+                    Sand paper {open.costSnapshot.sandpaperRate}/m², tape {open.costSnapshot.tapeRate}/cm, labour/day {open.costSnapshot.labourPerDay},
+                    items/day {open.costSnapshot.itemCount}, base cost {open.costSnapshot.baseCost}, × {open.costSnapshot.multiplier} + {open.costSnapshot.markupPct}% — in {open.baseCurrency}
+                  </div>
+                  ) : (
                   <div className="tiny">
                     Sand paper {open.costSnapshot?.sandpaperRate}/m², tape {open.costSnapshot?.tapeRate}/cm ({open.costSnapshot?.tapeMode}),
                     mfg {open.costSnapshot?.mfgBase}, labor {open.costSnapshot?.laborCost} ({open.costSnapshot?.laborMode})
                     {open.costSnapshot?.overheads?.map((o: any) => `, ${o.name} ${o.amount}`).join("")} — in {open.baseCurrency}
                   </div>
+                  )}
                 </>
               )}
             </div>

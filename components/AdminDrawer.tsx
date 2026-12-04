@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Settings } from "@/lib/settings";
 
-type Tab = "costs" | "pricing" | "currency" | "company";
+type Tab = "currency" | "company";
 
 interface Props {
   open: boolean;
@@ -17,7 +17,7 @@ interface Props {
 export default function AdminDrawer({ open, admin, onClose, onAdminChange, onSaved }: Props) {
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState("");
-  const [tab, setTab] = useState<Tab>("costs");
+  const [tab, setTab] = useState<Tab>("currency");
   const [draft, setDraft] = useState<Settings | null>(null);
   const [saved, setSaved] = useState<Settings | null>(null);
   const [msg, setMsg] = useState("");
@@ -123,90 +123,11 @@ export default function AdminDrawer({ open, admin, onClose, onAdminChange, onSav
         ) : (
           <>
             <nav className="tabs">
-              <button className={tab === "costs" ? "on" : ""} onClick={() => setTab("costs")}>Costs &amp; Labor</button>
-              <button className={tab === "pricing" ? "on" : ""} onClick={() => setTab("pricing")}>Pricing</button>
               <button className={tab === "currency" ? "on" : ""} onClick={() => setTab("currency")}>Currency</button>
               <button className={tab === "company" ? "on" : ""} onClick={() => setTab("company")}>Company</button>
             </nav>
 
             <div className="drawer-body">
-              {tab === "costs" && (
-                <>
-                  <p className="muted small">All amounts are in the base currency ({base}).</p>
-                  <div className="row2">
-                    <label>Sand paper rate ({base} / m²)
-                      <input type="number" step="any" value={draft.sandpaperRate} onChange={(e) => set("sandpaperRate", numVal(e.target.value))} />
-                    </label>
-                    <label>Tape rate ({base} / cm)
-                      <input type="number" step="any" value={draft.tapeRate} onChange={(e) => set("tapeRate", numVal(e.target.value))} />
-                    </label>
-                  </div>
-                  <label>Tape length is measured by
-                    <select value={draft.tapeMode} onChange={(e) => set("tapeMode", e.target.value as Settings["tapeMode"])}>
-                      <option value="height">Height × edges (1 or 2)</option>
-                      <option value="perimeter">Full perimeter 2 × (L + H)</option>
-                    </select>
-                  </label>
-                  <label>Manufacturer base cost ({base} / item)
-                    <input type="number" step="any" value={draft.mfgBase} onChange={(e) => set("mfgBase", numVal(e.target.value))} />
-                  </label>
-                  <div className="row2">
-                    <label>Labor cost ({base})
-                      <input type="number" step="any" value={draft.laborCost} onChange={(e) => set("laborCost", numVal(e.target.value))} />
-                    </label>
-                    <label>Labor charged
-                      <select value={draft.laborMode} onChange={(e) => set("laborMode", e.target.value as Settings["laborMode"])}>
-                        <option value="perItem">Per item</option>
-                        <option value="perSqm">Per m²</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <h3>Extra overheads</h3>
-                  {draft.overheads.map((o, i) => (
-                    <div className="oh-row" key={i}>
-                      <input value={o.name} placeholder="Name" onChange={(e) => set("overheads", draft.overheads.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                      <input type="number" step="any" value={o.amount} onChange={(e) => set("overheads", draft.overheads.map((x, j) => (j === i ? { ...x, amount: numVal(e.target.value) } : x)))} />
-                      <select value={o.mode} onChange={(e) => set("overheads", draft.overheads.map((x, j) => (j === i ? { ...x, mode: e.target.value as any } : x)))}>
-                        <option value="perItem">/ item</option>
-                        <option value="perSqm">/ m²</option>
-                      </select>
-                      <button className="icon-btn" onClick={() => set("overheads", draft.overheads.filter((_, j) => j !== i))} aria-label="Delete">✕</button>
-                    </div>
-                  ))}
-                  <button className="btn ghost sm" onClick={() => set("overheads", [...draft.overheads, { name: "", amount: 0, mode: "perItem" }])}>+ Add cost</button>
-                </>
-              )}
-
-              {tab === "pricing" && (
-                <>
-                  <label>Default markup multiplier (×)
-                    <input type="number" step="0.1" value={draft.defaultMultiplier} onChange={(e) => set("defaultMultiplier", numVal(e.target.value))} />
-                  </label>
-                  <div className="row2">
-                    <label>Maximum allowed discount (%)
-                      <input type="number" step="any" value={draft.maxDiscountPct} onChange={(e) => set("maxDiscountPct", numVal(e.target.value))} />
-                    </label>
-                    <label>Minimum profit margin warning (%)
-                      <input type="number" step="any" value={draft.minProfitMarginPct} onChange={(e) => set("minProfitMarginPct", numVal(e.target.value))} />
-                    </label>
-                  </div>
-                  <h3>Pricing tiers</h3>
-                  <label className="check">
-                    <input type="checkbox" checked={draft.tiersEnabled} onChange={(e) => set("tiersEnabled", e.target.checked)} />
-                    Show tier selector on the calculator
-                  </label>
-                  {draft.tiers.map((t, i) => (
-                    <div className="oh-row three" key={i}>
-                      <input value={t.name} placeholder="Tier name" onChange={(e) => set("tiers", draft.tiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                      <input type="number" step="0.1" value={t.multiplier} onChange={(e) => set("tiers", draft.tiers.map((x, j) => (j === i ? { ...x, multiplier: numVal(e.target.value) } : x)))} />
-                      <button className="icon-btn" onClick={() => set("tiers", draft.tiers.filter((_, j) => j !== i))} aria-label="Delete">✕</button>
-                    </div>
-                  ))}
-                  <button className="btn ghost sm" onClick={() => set("tiers", [...draft.tiers, { name: "", multiplier: draft.defaultMultiplier }])}>+ Add tier</button>
-                </>
-              )}
-
               {tab === "currency" && (
                 <>
                   <label>Base currency (all costs are stored in this)

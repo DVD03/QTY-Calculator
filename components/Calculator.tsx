@@ -1,34 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { formatMoney, round2 } from "@/lib/calc";
+import { simpleCalculate } from "@/lib/simpleCalc";
 import type { PublicSettings } from "@/lib/settings";
 import AdminDrawer from "./AdminDrawer";
 import QuoteHistory from "./QuoteHistory";
-import { downloadQuotePdf } from "@/lib/pdf";
 
-type Currency = { code: string; symbol: string; rate: number };
-interface CalcResponse {
-  baseCurrency: string;
-  currency: Currency;
-  quantity: number;
-  customer: {
-    areaSqm: number; originalPrice: number; discountPct: number; discountAmount: number; discountClamped: boolean;
-    finalPrice: number; grandTotal: number; grandOriginal: number; grandDiscount: number;
-  };
-  admin?: {
-    multiplier: number;
-    lowProfit: boolean;
-    minProfitMarginPct: number;
-    breakdown: {
-      sandpaperCost: number; tapeCost: number; tapeLengthCm: number; mfgBase: number; laborCost: number;
-      overheadsCost: number; overheadLines: { name: string; amount: number }[];
-      materialsAndMfg: number; laborAndOverheads: number; unitCost: number; netProfit: number; marginPct: number;
-      actualMultiple: number; grandCost: number; grandProfit: number;
-    };
-  };
-}
+type Unit = "mm" | "cm" | "m";
+const TO_CM: Record<Unit, number> = { mm: 0.1, cm: 1, m: 100 };
+const STORE_KEY = "glx-main-inputs-v1";
+
+const DEFAULTS = {
+  sandpaperRate: "20",
+  tapeRate: "0.5",
+  labourPerDay: "",
+  itemCount: "",
+  baseCost: "",
+  height: "300",
+  length: "2000",
+  unit: "mm" as Unit,
+  multiplier: "3",
+  markupPct: "0",
+  discountOn: false,
+  discountType: "pct" as "pct" | "amount",
+  discountValue: "",
+};
+type Form = typeof DEFAULTS;
 
 export default function Calculator() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
@@ -36,24 +35,12 @@ export default function Calculator() {
   const [admin, setAdmin] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-
+  const [currency, setCurrency] = useState("");
+  const [f, setF] = useState<Form>(DEFAULTS);
   const [customerName, setCustomerName] = useState("");
   const [projectRef, setProjectRef] = useState("");
-  const [lengthCm, setLengthCm] = useState("200");
-  const [heightCm, setHeightCm] = useState("30");
-  const [tapeEdges, setTapeEdges] = useState<1 | 2>(1);
-  const [quantity, setQuantity] = useState("1");
-  const [currency, setCurrency] = useState("");
-  const [tierName, setTierName] = useState("");
-  const [discountType, setDiscountType] = useState<"pct" | "amount">("pct");
-  const [discountPctText, setDiscountPctText] = useState("0");
-  const [discountAmtText, setDiscountAmtText] = useState("");
-
-  const [res, setRes] = useState<CalcResponse | null>(null);
-  const [calcError, setCalcError] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
-  const [settingsVersion, setSettingsVersion] = useState(0);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -69,84 +56,75 @@ export default function Calculator() {
   useEffect(() => {
     loadSettings();
     api<{ admin: boolean }>("/api/admin/status").then((r) => setAdmin(r.admin)).catch(() => {});
+    try {
+      const saved = localStorage.getItem(STORE_KEY);
+      if (saved) setF({ ...DEFAULTS, ...JSON.parse(saved) });
+    } catch {}
   }, [loadSettings]);
 
-  // Ctrl + Shift + H opens the hidden admin drawer
+  useEffect(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(f)); } catch {}
+  }, [f]);
+
+  // Ctrl + Shift + H opens the settings drawer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") {
-        e.preventDefault();
-        setDrawerOpen((o) => !o);
-      }
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") { e.preventDefault(); setDrawerOpen((o) => !o); }
       if (e.key === "Escape") setDrawerOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const request = {
-    lengthCm: parseFloat(lengthCm) || 0,
-    heightCm: parseFloat(heightCm) || 0,
-    tapeEdges,
-    quantity: parseInt(quantity) || 1,
-    currency,
-    tierName,
-    discountType,
-    discountValue: parseFloat(discountType === "pct" ? discountPctText : discountAmtText) || 0,
-  };
-  const reqKey = JSON.stringify(request);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  const num = (s: string) => parseFloat(s) || 0;
 
-  // Live recalculation on the server (costs never reach the browser unless admin)
-  const seq = useRef(0);
-  useEffect(() => {
-    if (!settings || !currency) return;
-    const my = ++seq.current;
-    const t = setTimeout(async () => {
-      try {
-        const r = await api<CalcResponse>("/api/calculate", { body: JSON.parse(reqKey) });
-        if (my !== seq.current) return;
-        setRes(r);
-        setCalcError("");
-        // two-way discount sync: fill in the field the user did not type in
-        const fx = r.currency.rate;
-        if (discountType === "pct") setDiscountAmtText(r.customer.discountAmount ? String(round2(r.customer.discountAmount * fx)) : "");
-        else setDiscountPctText(String(round2(r.customer.discountPct)));
-      } catch (e: any) {
-        if (my === seq.current) setCalcError(e.message);
-      }
-    }, 150);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reqKey, settings, admin, settingsVersion]);
+  const cur = settings?.currencies.find((c) => c.code === currency);
+  const fx = !cur || cur.code === settings?.baseCurrency ? 1 : cur.rate;
+  const sym = cur?.symbol ?? "€";
+  const base = settings?.baseCurrency ?? "EUR";
+  const baseSym = settings?.currencies.find((c) => c.code === base)?.symbol ?? "€";
 
-  const sym = res?.currency.symbol ?? "";
-  const fx = res?.currency.rate ?? 1;
-  const m = (base: number) => formatMoney(base * fx, sym);
+  const inputs = useMemo(() => ({
+    sandpaperRate: num(f.sandpaperRate),
+    tapeRate: num(f.tapeRate),
+    lengthCm: num(f.length) * TO_CM[f.unit],
+    heightCm: num(f.height) * TO_CM[f.unit],
+    tapeEdges: 1 as const,
+    labourPerDay: num(f.labourPerDay),
+    itemCount: num(f.itemCount),
+    baseCost: num(f.baseCost),
+    multiplier: num(f.multiplier),
+    markupPct: num(f.markupPct),
+    discountOn: f.discountOn,
+    discountType: f.discountType,
+    // a fixed discount is typed in the selected currency; the formula works in the base currency
+    discountValue: f.discountType === "amount" ? num(f.discountValue) / fx : num(f.discountValue),
+  }), [f, fx]);
+  const r = useMemo(() => simpleCalculate(inputs), [inputs]);
 
-  const flash = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+  const m = (v: number) => formatMoney(v * fx, sym);
+  const mb = (v: number) => formatMoney(v, baseSym);
+
+  const changeUnit = (u: Unit) => {
+    // keep the same physical size when switching units
+    const k = TO_CM[f.unit] / TO_CM[u];
+    const conv = (s: string) => (s === "" ? "" : String(round(num(s) * k, 4)));
+    setF((p) => ({ ...p, unit: u, height: conv(p.height), length: conv(p.length) }));
   };
 
-  const saveQuote = async (andPdf: boolean) => {
+  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
+
+  const saveQuote = async () => {
     setSaving(true);
     try {
-      const q = await api("/api/quotes", { body: { ...request, customerName, projectRef } });
+      const q = await api("/api/quotes", { body: { mode: "simple", inputs, currency, customerName, projectRef } });
       flash(`Saved ${q.quoteNumber}`);
-      if (andPdf) await downloadQuotePdf(q);
     } catch (e: any) {
       flash(e.message);
     } finally {
       setSaving(false);
     }
-  };
-
-  const onAdminChange = (isAdmin: boolean) => {
-    setAdmin(isAdmin);
-  };
-  const onSettingsSaved = () => {
-    loadSettings();
-    setSettingsVersion((v) => v + 1);
   };
 
   if (loadError)
@@ -160,9 +138,8 @@ export default function Calculator() {
     );
   if (!settings) return <div className="center-msg muted">Loading…</div>;
 
-  const c = res?.customer;
-  const hasDiscount = !!c && c.discountAmount > 0.000001;
   const company = settings.company;
+  const hasDiscount = r.discountAmount > 0.000001;
 
   return (
     <div className="app">
@@ -171,15 +148,13 @@ export default function Calculator() {
           {company.logoDataUrl ? <img src={company.logoDataUrl} alt="" className="logo" /> : <div className="logo-mark">G</div>}
           <div>
             <div className="brand-name">{company.name || "GLX Calculator"}</div>
-            <div className="brand-sub">Quotation Calculator</div>
+            <div className="brand-sub">Pricing Calculator</div>
           </div>
         </div>
         <div className="topbar-actions">
-          <select className="currency-select" value={currency} onChange={(e) => { setDiscountType("pct"); setCurrency(e.target.value); }} aria-label="Currency">
+          <select className="currency-select" value={currency} onChange={(e) => { if (f.discountType === "amount") set("discountValue", ""); setCurrency(e.target.value); }} aria-label="Currency">
             {settings.currencies.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.code} {x.symbol.trim()}
-              </option>
+              <option key={x.code} value={x.code}>{x.code} {x.symbol.trim()}</option>
             ))}
           </select>
           <button className="btn ghost" onClick={() => setHistoryOpen(true)}>
@@ -192,164 +167,157 @@ export default function Calculator() {
       </header>
 
       <main className="grid">
-        <section className="card inputs">
-          <h2>Quote details</h2>
-          <div className="row2">
-            <label>
-              Customer name
-              <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. ABC Interiors" />
-            </label>
-            <label>
-              Project reference
-              <input value={projectRef} onChange={(e) => setProjectRef(e.target.value)} placeholder="optional" />
-            </label>
-          </div>
+        <div className="left-col">
+          <section className="card">
+            <h2>Material rates</h2>
+            <div className="row2">
+              <label>
+                Sand paper cost ({base} / m²)
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.sandpaperRate} onChange={(e) => set("sandpaperRate", e.target.value)} />
+              </label>
+              <label>
+                Tape cost ({base} / cm)
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.tapeRate} onChange={(e) => set("tapeRate", e.target.value)} />
+              </label>
+            </div>
+          </section>
 
-          <div className="row2">
-            <label>
-              Length (cm)
-              <input type="number" min="0" step="any" value={lengthCm} onChange={(e) => setLengthCm(e.target.value)} />
-            </label>
-            <label>
-              Height (cm)
-              <input type="number" min="0" step="any" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} />
-            </label>
-          </div>
-          <div className="area-badge">
-            Area: <b>{(c?.areaSqm ?? 0).toLocaleString("en-US", { maximumFractionDigits: 4 })} m²</b>
-            <span className="muted"> ({((parseFloat(lengthCm) || 0) * (parseFloat(heightCm) || 0)).toLocaleString("en-US")} cm²)</span>
-          </div>
-
-          <div className="row2">
-            <div className="field">
-              <span className="label">Tape edges</span>
-              <div className="seg">
-                <button className={tapeEdges === 1 ? "on" : ""} onClick={() => setTapeEdges(1)}>1 Edge</button>
-                <button className={tapeEdges === 2 ? "on" : ""} onClick={() => setTapeEdges(2)}>2 Edges</button>
-              </div>
+          <section className="card">
+            <h2>One item manufacturing cost</h2>
+            <div className="row2">
+              <label>
+                Labour cost per day ({base})
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.labourPerDay} onChange={(e) => set("labourPerDay", e.target.value)} placeholder="0" />
+              </label>
+              <label>
+                Item count (per day)
+                <input type="number" min="0" step="1" inputMode="numeric" value={f.itemCount} onChange={(e) => set("itemCount", e.target.value)} placeholder="0" />
+              </label>
             </div>
             <label>
-              Quantity
-              <input type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              Base cost ({base})
+              <input type="number" min="0" step="any" inputMode="decimal" value={f.baseCost} onChange={(e) => set("baseCost", e.target.value)} placeholder="0" />
             </label>
-          </div>
+            <div className="result-box">
+              <div className="muted small">One item manufacture cost</div>
+              <div className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</div>
+              <div className="formula">(Base cost + Labour per day) ÷ Item count</div>
+              {r.itemCountMissing && <div className="warn">Enter the item count to work this out.</div>}
+            </div>
+          </section>
 
-          {settings.tiers.length > 0 && (
-            <label>
-              Pricing tier
-              <select value={tierName} onChange={(e) => setTierName(e.target.value)}>
-                <option value="">Standard</option>
-                {settings.tiers.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-          )}
+          <section className="card">
+            <h2>Item size</h2>
+            <div className="size-row">
+              <label>
+                Height ({f.unit})
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.height} onChange={(e) => set("height", e.target.value)} />
+              </label>
+              <div className="field">
+                <span className="label">Unit</span>
+                <div className="seg three">
+                  {(["mm", "cm", "m"] as Unit[]).map((u) => (
+                    <button key={u} className={f.unit === u ? "on" : ""} onClick={() => changeUnit(u)}>{u}</button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                Length ({f.unit})
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.length} onChange={(e) => set("length", e.target.value)} />
+              </label>
+            </div>
+            <div className="area-badge">
+              Area: <b>{round(r.areaSqm, 4).toLocaleString("en-US")} m²</b>
+              <span className="muted"> · Sand paper {mb(r.sandpaperCost)} · Tape {mb(r.tapeCost)}</span>
+            </div>
+          </section>
 
-          <div className="field">
-            <span className="label">Discount (max {settings.maxDiscountPct}%)</span>
-            <div className="row2 tight">
-              <div className={`affix ${discountType === "pct" ? "active" : ""}`}>
-                <input
-                  type="number" min="0" step="any" value={discountPctText}
-                  onFocus={() => setDiscountType("pct")}
-                  onChange={(e) => { setDiscountType("pct"); setDiscountPctText(e.target.value); }}
-                />
+          <section className="card">
+            <h2>Pricing</h2>
+            <div className="price-formula">
+              <span className="pf-label">Cost per item<br /><b>{mb(r.unitCost)}</b></span>
+              <span className="op">×</span>
+              <div className="affix pf-input">
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.multiplier} onChange={(e) => set("multiplier", e.target.value)} aria-label="Multiplier" />
+              </div>
+              <span className="op">+</span>
+              <div className="affix pf-input">
+                <input type="number" step="any" inputMode="decimal" value={f.markupPct} onChange={(e) => set("markupPct", e.target.value)} aria-label="Percent" />
                 <span>%</span>
               </div>
-              <div className={`affix ${discountType === "amount" ? "active" : ""}`}>
-                <span>{sym.trim() || currency}</span>
-                <input
-                  type="number" min="0" step="any" value={discountAmtText} placeholder="per unit"
-                  onFocus={() => setDiscountType("amount")}
-                  onChange={(e) => { setDiscountType("amount"); setDiscountAmtText(e.target.value); }}
-                />
-              </div>
             </div>
-            {c?.discountClamped && <div className="warn">Discount limited to the maximum of {settings.maxDiscountPct}%.</div>}
-          </div>
-        </section>
+            <p className="muted small">Cost per item = materials (sand paper + tape) + one item manufacture cost.</p>
+
+            <label className="check">
+              <input type="checkbox" checked={f.discountOn} onChange={(e) => set("discountOn", e.target.checked)} />
+              Give a discount
+            </label>
+            {f.discountOn && (
+              <div className="discount-row">
+                <div className="seg">
+                  <button className={f.discountType === "pct" ? "on" : ""} onClick={() => setF((p) => ({ ...p, discountType: "pct", discountValue: "" }))}>%</button>
+                  <button className={f.discountType === "amount" ? "on" : ""} onClick={() => setF((p) => ({ ...p, discountType: "amount", discountValue: "" }))}>{sym.trim() || currency}</button>
+                </div>
+                <input type="number" min="0" step="any" inputMode="decimal" value={f.discountValue}
+                  placeholder={f.discountType === "pct" ? "Discount %" : "Discount amount"}
+                  onChange={(e) => set("discountValue", e.target.value)} />
+              </div>
+            )}
+          </section>
+        </div>
 
         <section className="right">
-          <div className="card quote">
+          <div className="card quote sticky">
             <div className="quote-head">
-              <h2>Quotation</h2>
-              <span className="pill">{res?.currency.code}</span>
+              <h2>Pricing</h2>
+              <span className="pill">{currency}</span>
             </div>
-            {calcError && <div className="warn">{calcError}</div>}
-            {c && (
-              <>
-                <div className="line">
-                  <span>Original price (per unit)</span>
-                  <span className={hasDiscount ? "strike" : ""}>{m(c.originalPrice)}</span>
-                </div>
-                {hasDiscount && (
-                  <div className="line save">
-                    <span>
-                      Discount <span className="badge">{round2(c.discountPct)}% OFF</span>
-                    </span>
-                    <span>-{m(c.discountAmount)}</span>
-                  </div>
-                )}
-                <div className="final">
-                  <div className="muted">Final unit price</div>
-                  <div className="big">{m(c.finalPrice)}</div>
-                </div>
-                <div className="total">
-                  <div>
-                    <div className="muted">Grand total × {res!.quantity.toLocaleString("en-US")}</div>
-                    {hasDiscount && <div className="you-save">You save {m(c.grandDiscount)}</div>}
-                  </div>
-                  <div className="big2">{m(c.grandTotal)}</div>
-                </div>
-              </>
+            <div className="line"><span>Materials (sand paper + tape)</span><span>{m(r.materialCost)}</span></div>
+            <div className="line"><span>One item manufacture cost</span><span>{m(r.mfgCost)}</span></div>
+            <div className="line strong"><span>Cost per item</span><span>{m(r.unitCost)}</span></div>
+            <div className="line"><span>× {round(r.input.multiplier, 4)}</span><span>{m(r.afterMultiplier)}</span></div>
+            <div className="line"><span>+ {round(r.input.markupPct, 4)}%</span><span>{m(r.markupAmount)}</span></div>
+            <div className="line">
+              <span>Price</span>
+              <span className={hasDiscount ? "strike" : ""}>{m(r.originalPrice)}</span>
+            </div>
+            {hasDiscount && (
+              <div className="line save">
+                <span>Discount <span className="badge">{round2(r.discountPct)}% OFF</span></span>
+                <span>-{m(r.discountAmount)}</span>
+              </div>
             )}
-            <div className="actions">
-              <button className="btn" disabled={saving || !c} onClick={() => saveQuote(false)}>Save quote</button>
-              <button className="btn primary" disabled={saving || !c} onClick={() => saveQuote(true)}>Save &amp; download PDF</button>
+            <div className="final">
+              <div className="muted">Final price per item</div>
+              <div className="big">{m(r.finalPrice)}</div>
+              {hasDiscount && <div className="you-save">You save {m(r.discountAmount)}</div>}
+            </div>
+            <div className={`line ${r.netProfit < 0 ? "loss" : "profit-light"}`}>
+              <span>Profit per item ({round(r.marginPct, 1)}%)</span>
+              <span>{m(r.netProfit)}</span>
+            </div>
+
+            <div className="save-box">
+              <div className="row2">
+                <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" />
+                <input value={projectRef} onChange={(e) => setProjectRef(e.target.value)} placeholder="Project ref (optional)" />
+              </div>
+              <div className="actions">
+                <button className="btn primary" disabled={saving} onClick={saveQuote}>Save quote</button>
+              </div>
             </div>
           </div>
-
-          {admin && res?.admin && (
-            <div className={`card margin ${res.admin.lowProfit ? "low" : ""}`}>
-              <div className="quote-head">
-                <h2>Internal margin</h2>
-                <span className="pill dark">Admin only</span>
-              </div>
-              {res.admin.lowProfit && (
-                <div className="danger">Profit margin is below the {res.admin.minProfitMarginPct}% floor.</div>
-              )}
-              <div className="line"><span>Sand paper</span><span>{m(res.admin.breakdown.sandpaperCost)}</span></div>
-              <div className="line"><span>Tape ({round2(res.admin.breakdown.tapeLengthCm)} cm)</span><span>{m(res.admin.breakdown.tapeCost)}</span></div>
-              <div className="line"><span>Manufacturer base</span><span>{m(res.admin.breakdown.mfgBase)}</span></div>
-              <div className="line sub"><span>Materials + mfg base</span><span>{m(res.admin.breakdown.materialsAndMfg)}</span></div>
-              <div className="line"><span>Labor</span><span>{m(res.admin.breakdown.laborCost)}</span></div>
-              {res.admin.breakdown.overheadLines.map((o, i) => (
-                <div className="line" key={i}><span>{o.name}</span><span>{m(o.amount)}</span></div>
-              ))}
-              <div className="line sub"><span>Labor + overheads</span><span>{m(res.admin.breakdown.laborAndOverheads)}</span></div>
-              <div className="line strong"><span>True unit production cost</span><span>{m(res.admin.breakdown.unitCost)}</span></div>
-              <div className="line"><span>Markup</span><span>{res.admin.multiplier}×</span></div>
-              <div className="line strong profit">
-                <span>Net profit / unit ({round2(res.admin.breakdown.actualMultiple)}× actual)</span>
-                <span>{m(res.admin.breakdown.netProfit)}</span>
-              </div>
-              <div className="line"><span>Profit margin</span><span>{round2(res.admin.breakdown.marginPct).toFixed(1)}%</span></div>
-              <div className="line sub"><span>Batch cost / profit</span><span>{m(res.admin.breakdown.grandCost)} / {m(res.admin.breakdown.grandProfit)}</span></div>
-            </div>
-          )}
         </section>
       </main>
 
-      <AdminDrawer
-        open={drawerOpen}
-        admin={admin}
-        onClose={() => setDrawerOpen(false)}
-        onAdminChange={onAdminChange}
-        onSaved={onSettingsSaved}
-      />
+      <AdminDrawer open={drawerOpen} admin={admin} onClose={() => setDrawerOpen(false)} onAdminChange={setAdmin} onSaved={loadSettings} />
       {historyOpen && <QuoteHistory admin={admin} currencies={settings.currencies} onClose={() => setHistoryOpen(false)} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
+}
+
+function round(v: number, dp = 2) {
+  const k = 10 ** dp;
+  return Math.round((v + Number.EPSILON) * k) / k;
 }
