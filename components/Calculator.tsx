@@ -232,9 +232,15 @@ export default function Calculator() {
           </section>
 
           <section className="card">
-            <button className="collapse-head" onClick={() => setShowMfg((v) => !v)} aria-expanded={showMfg}>
-              <h2>One item manufacturing cost</h2>
-              <span className="chev">{showMfg ? "▲" : "▼"}</span>
+            <button className="result-box mfg-toggle" onClick={() => setShowMfg((v) => !v)} aria-expanded={showMfg}>
+              <div>
+                <div className="rb-title">One item manufacture cost</div>
+                {r.itemCountMissing && <div className="formula">Enter the item count</div>}
+              </div>
+              <div className="mfg-right">
+                <span className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</span>
+                <span className="chev">{showMfg ? "▲" : "▼"}</span>
+              </div>
             </button>
             {showMfg && (
               <div className="collapse-body">
@@ -254,13 +260,6 @@ export default function Calculator() {
                 </label>
               </div>
             )}
-            <div className="result-box">
-              <div>
-                <div className="rb-title">One item manufacture cost</div>
-                {r.itemCountMissing && <div className="formula">Enter the item count</div>}
-              </div>
-              <div className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</div>
-            </div>
           </section>
 
           <section className="card">
@@ -299,12 +298,14 @@ export default function Calculator() {
         <section className="right">
           <div className="card quote sticky">
             <div className="quote-head">
-              <h2>Pricing</h2>
+              <div className="title-with-toggle">
+                <h2>Pricing</h2>
+                <button className="breakdown-toggle" onClick={() => setShowBreakdown((v) => !v)} aria-expanded={showBreakdown}>
+                  {showBreakdown ? "Hide breakdown ▲" : "Show breakdown ▼"}
+                </button>
+              </div>
               <span className="pill">{currency}</span>
             </div>
-            <button className="breakdown-toggle" onClick={() => setShowBreakdown((v) => !v)} aria-expanded={showBreakdown}>
-              {showBreakdown ? "Hide breakdown ▲" : "Show breakdown ▼"}
-            </button>
             {showBreakdown && (
               <div className="breakdown">
                 <div className="line"><span>Sand paper cost</span><span>{m(r.sandpaperCost)}</span></div>
@@ -317,12 +318,12 @@ export default function Calculator() {
                   <span>Price</span>
                   <span className={hasDiscount ? "strike" : ""}>{m(r.originalPrice)}</span>
                 </div>
-              </div>
-            )}
-            {hasDiscount && (
-              <div className="line save">
-                <span>Discount <span className="badge">{round2(r.discountPct)}% OFF</span></span>
-                <span>-{m(r.discountAmount)}</span>
+                {hasDiscount && (
+                  <div className="line save">
+                    <span>Discount <span className="badge">{round2(r.discountPct)}% OFF</span></span>
+                    <span>-{m(r.discountAmount)}</span>
+                  </div>
+                )}
               </div>
             )}
             <div className="final">

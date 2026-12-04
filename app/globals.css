@@ -296,3 +296,25 @@ select.unit-mini { width: auto; padding: 3px 24px 3px 8px; font-size: 0.8rem; bo
   .left-col .card { padding: 10px 12px; }
   .grid { padding: 10px; }
 }
+.mfg-toggle { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mfg-toggle:hover { background: #d4dcfd; }
+.mfg-toggle .mfg-right { display: flex; align-items: center; gap: 10px; }
+.mfg-toggle .chev { color: var(--accent); font-size: 0.8rem; }
+.left-col .mfg-toggle + .collapse-body { margin-top: 10px; margin-bottom: 0; }
+.title-with-toggle { display: flex; align-items: baseline; gap: 12px; }
+.title-with-toggle .breakdown-toggle { padding: 0; }
+
+/* ---------- Mobile top bar: logo and buttons on one row ---------- */
+@media (max-width: 640px) {
+  .topbar { flex-wrap: nowrap; gap: 8px; padding: 8px 10px; }
+  .brand { flex: 0 1 auto; min-width: 0; }
+  .brand-logo { height: 30px; max-width: 100%; object-fit: contain; object-position: left center; }
+  .topbar-actions { gap: 4px; flex-shrink: 0; }
+  .topbar-actions .hide-xs { display: none; }
+  .topbar-actions .btn { padding: 6px 8px; font-size: 0.78rem; border-radius: 8px; }
+  .topbar-actions .currency-select { padding: 5px 2px 5px 6px; font-size: 13px; border-radius: 8px; }
+}
+@media (max-width: 360px) {
+  .brand-logo { height: 26px; }
+  .topbar-actions .btn { padding: 5px 6px; font-size: 0.72rem; }
+}
