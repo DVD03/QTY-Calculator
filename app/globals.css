@@ -255,3 +255,44 @@ select.unit-mini { width: auto; padding: 3px 24px 3px 8px; font-size: 0.8rem; bo
 .collapse-head h2 { margin: 0; }
 .collapse-head .chev { color: var(--accent); font-size: 0.85rem; }
 .collapse-head:hover h2 { color: var(--accent); }
+
+/* ---------- Compact input cards ---------- */
+.left-col { gap: 14px; }
+.left-col .card { padding: 14px 18px; }
+.left-col .card h2 { margin-bottom: 10px; }
+.left-col .card-head, .left-col .collapse-head { margin-bottom: 10px; }
+.left-col label, .left-col .field { margin-bottom: 10px; gap: 4px; }
+.left-col input, .left-col select:not(.unit-mini) { padding: 7px 10px; }
+/* no empty space under the last row of a card */
+.left-col .card > :last-child,
+.left-col .card > .row2:last-child > label,
+.left-col .collapse-body > :last-child { margin-bottom: 0; }
+.left-col .collapse-body { margin-bottom: 10px; }
+@media (max-width: 640px) {
+  .left-col .card { padding: 12px 14px; }
+  .left-col input, .left-col select:not(.unit-mini) { padding: 8px 10px; }
+}
+.brand-logo { height: 44px; width: auto; display: block; }
+.brand .brand-sub { border-left: 1px solid var(--line); padding-left: 12px; }
+@media (max-width: 640px) { .brand-logo { height: 34px; } .brand .brand-sub { display: none; } }
+
+/* ---------- Tighter spacing (round 2) ---------- */
+.grid { padding-top: 16px; padding-bottom: 16px; }
+.left-col { gap: 10px; }
+.left-col .card { padding: 10px 16px; }
+.left-col .card h2 { font-size: 1rem; margin-bottom: 6px; }
+.left-col .card-head, .left-col .collapse-head { margin-bottom: 6px; }
+.left-col .row2 { gap: 10px; }
+.left-col label, .left-col .field { margin-bottom: 6px; gap: 3px; font-size: 0.8rem; }
+.left-col input, .left-col select:not(.unit-mini) { padding: 6px 10px; }
+.left-col .collapse-body { margin-bottom: 6px; }
+.left-col .result-box { padding: 6px 12px; }
+.left-col .price-formula { margin-bottom: 4px; }
+.left-col label.check { margin: 4px 0 6px; }
+.left-col .discount-row { margin-top: 0; }
+.left-col .seg button { padding: 6px; }
+.pf-label b { font-size: 1.2rem; }
+@media (max-width: 640px) {
+  .left-col .card { padding: 10px 12px; }
+  .grid { padding: 10px; }
+}

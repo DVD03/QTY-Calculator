@@ -1,4 +1,4 @@
-# GLX Calculator
+# Italanka Abrasive pricing calculator
 
 Costing, pricing, discount and multi-currency quotation system (Next.js App Router + MongoDB).
 

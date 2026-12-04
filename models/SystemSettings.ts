@@ -34,7 +34,7 @@ const SystemSettingsSchema = new Schema(
     maxDiscountPct: { type: Number, default: 20 },
     minProfitMarginPct: { type: Number, default: 30 },
     company: {
-      name: { type: String, default: "Your Company Name" },
+      name: { type: String, default: "Italanka Abrasive" },
       address: { type: String, default: "Street, City, Country" },
       phone: { type: String, default: "+00 000 000 000" },
       email: { type: String, default: "sales@example.com" },

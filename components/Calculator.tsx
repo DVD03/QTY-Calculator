@@ -11,6 +11,7 @@ import QuoteHistory from "./QuoteHistory";
 type Unit = "mm" | "cm" | "m";
 const TO_CM: Record<Unit, number> = { mm: 0.1, cm: 1, m: 100 };
 const STORE_KEY = "glx-main-inputs-v1";
+const BRAND = "Italanka Abrasive";
 
 const DEFAULTS = {
   sandpaperRate: "20",
@@ -168,18 +169,15 @@ export default function Calculator() {
     );
   if (!settings) return <div className="center-msg muted">Loading…</div>;
 
-  const company = settings.company;
   const hasDiscount = r.discountAmount > 0.000001;
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          {company.logoDataUrl ? <img src={company.logoDataUrl} alt="" className="logo" /> : <div className="logo-mark">G</div>}
-          <div>
-            <div className="brand-name">{company.name || "GLX Calculator"}</div>
-            <div className="brand-sub">Pricing Calculator</div>
-          </div>
+          {/* logo.png already contains the company name */}
+          <img src="/logo.png" alt={BRAND} className="brand-logo" />
+          <div className="brand-sub">Pricing Calculator</div>
         </div>
         <div className="topbar-actions">
           <select className="currency-select" value={currency} onChange={(e) => { if (f.discountType === "amount") set("discountValue", ""); setCurrency(e.target.value); }} aria-label="Currency">

@@ -50,7 +50,7 @@ export async function downloadQuotePdf(q: PdfQuote) {
     }
   }
   doc.setFont("helvetica", "bold").setFontSize(16).setTextColor(20);
-  doc.text(c.name || "Company", textX, y);
+  doc.text(c.name && c.name !== "Your Company Name" ? c.name : "Italanka Abrasive", textX, y);
   doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(90);
   const lines = [c.address, [c.phone, c.email].filter(Boolean).join("  ·  "), c.vat ? `VAT / Tax No: ${c.vat}` : ""]
     .filter(Boolean)

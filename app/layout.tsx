@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GLX Calculator",
-  description: "Costing, pricing and quotation calculator",
+  title: "Italanka Abrasive",
+  description: "Italanka Abrasive pricing calculator",
 };
 
 export const viewport: Viewport = {
