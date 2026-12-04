@@ -182,9 +182,11 @@ export default function Calculator() {
               </option>
             ))}
           </select>
-          <button className="btn ghost" onClick={() => setHistoryOpen(true)}>Saved quotes</button>
+          <button className="btn ghost" onClick={() => setHistoryOpen(true)}>
+            <span className="hide-xs">Saved </span>Quotes
+          </button>
           <button className="btn ghost" onClick={() => setDrawerOpen(true)}>
-            Advanced Settings
+            <span className="hide-xs">Advanced </span>Settings
           </button>
         </div>
       </header>

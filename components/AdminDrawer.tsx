@@ -217,7 +217,7 @@ export default function AdminDrawer({ open, admin, onClose, onAdminChange, onSav
                   {saved && draft.baseCurrency !== saved.baseCurrency && (
                     <div className="warn">On save, all costs and rates are converted to {draft.baseCurrency} at the current rate, so prices stay the same.</div>
                   )}
-                  <table className="fx">
+                  <div className="fx-wrap"><table className="fx">
                     <thead>
                       <tr><th>Code</th><th>Symbol</th><th>1 {saved?.baseCurrency} =</th><th title="Locked rates are not changed by Fetch live rates">Lock</th><th>Show</th><th></th></tr>
                     </thead>
@@ -240,7 +240,7 @@ export default function AdminDrawer({ open, admin, onClose, onAdminChange, onSav
                         );
                       })}
                     </tbody>
-                  </table>
+                  </table></div>
                   <div className="btn-row">
                     <button className="btn ghost sm" onClick={() => set("currencies", [...draft.currencies, { code: "", symbol: "", rate: 1, locked: true, active: true }])}>+ Add currency</button>
                     <button className="btn sm" disabled={busy} onClick={fetchLive}>Fetch live rates</button>
