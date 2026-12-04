@@ -216,9 +216,10 @@ html { -webkit-text-size-adjust: 100%; }
 
 /* ---------- Main sketch layout ---------- */
 .left-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.result-box { border: 2px solid var(--accent); border-radius: 14px; padding: 14px 16px; background: var(--accent-soft); }
-.big3 { font-size: 1.7rem; font-weight: 800; color: var(--accent); margin: 2px 0; }
-.formula { font-size: 0.8rem; color: var(--muted); }
+.result-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; background: var(--accent-soft); }
+.rb-title { font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+.big3 { font-size: 1.2rem; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.formula { font-size: 0.75rem; color: var(--muted); }
 .size-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end; }
 .seg.three { grid-template-columns: repeat(3, 1fr); min-width: 150px; }
 .price-formula { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -240,5 +241,13 @@ html { -webkit-text-size-adjust: 100%; }
   .size-row .field { grid-column: 1 / -1; order: -1; margin-bottom: 4px; }
   .pf-input { width: 74px; }
   .price-formula { gap: 6px; }
-  .big3 { font-size: 1.45rem; }
 }
+.line.highlight { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 6px 0; font-weight: 800; font-size: 1.05rem; color: var(--accent); }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-head h2 { margin: 0; }
+select.unit-mini { width: auto; padding: 3px 24px 3px 8px; font-size: 0.8rem; border-radius: 7px; font-weight: 600; color: var(--accent); }
+@media (max-width: 640px) { select.unit-mini { font-size: 16px; padding: 4px 24px 4px 8px; } }
+@media (max-width: 380px) { .card-head + .row2 { grid-template-columns: 1fr 1fr; gap: 8px; } }
+.breakdown-toggle { border: none; background: none; color: var(--accent); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px 0 8px; }
+.breakdown-toggle:hover { text-decoration: underline; }
+.breakdown { margin-bottom: 4px; }

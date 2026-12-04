@@ -39,6 +39,7 @@ export default function Calculator() {
   const [f, setF] = useState<Form>(DEFAULTS);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -63,6 +64,19 @@ export default function Calculator() {
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(f)); } catch {}
   }, [f]);
+
+  // Select the whole value when a field gets focus, so typing replaces it.
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) return;
+      if (el instanceof HTMLInputElement && !["text", "number", "search", "tel", "email", "password", ""].includes(el.type)) return;
+      // after the click's mouseup, which would otherwise clear the selection
+      setTimeout(() => { if (document.activeElement === el) el.select(); }, 0);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
 
   // Ctrl + Shift + H opens the settings drawer
   useEffect(() => {
@@ -197,41 +211,37 @@ export default function Calculator() {
               <input type="number" min="0" step="any" inputMode="decimal" value={f.baseCost} onChange={(e) => set("baseCost", e.target.value)} placeholder="0" />
             </label>
             <div className="result-box">
-              <div className="muted small">One item manufacture cost</div>
+              <div>
+                <div className="rb-title">One item manufacture cost</div>
+                {r.itemCountMissing && <div className="formula">Enter the item count</div>}
+              </div>
               <div className="big3">{r.itemCountMissing ? "—" : mb(r.mfgCost)}</div>
-              <div className="formula">(Base cost + Labour per day) ÷ Item count</div>
-              {r.itemCountMissing && <div className="warn">Enter the item count to work this out.</div>}
             </div>
           </section>
 
           <section className="card">
-            <h2>Item size</h2>
-            <div className="size-row">
+            <div className="card-head">
+              <h2>Item size</h2>
+              <select className="unit-mini" value={f.unit} onChange={(e) => changeUnit(e.target.value as Unit)} aria-label="Unit">
+                <option value="mm">mm</option>
+                <option value="cm">cm</option>
+                <option value="m">m</option>
+              </select>
+            </div>
+            <div className="row2">
               <label>
                 Height ({f.unit})
                 <input type="number" min="0" step="any" inputMode="decimal" value={f.height} onChange={(e) => set("height", e.target.value)} />
               </label>
-              <div className="field">
-                <span className="label">Unit</span>
-                <div className="seg three">
-                  {(["mm", "cm", "m"] as Unit[]).map((u) => (
-                    <button key={u} className={f.unit === u ? "on" : ""} onClick={() => changeUnit(u)}>{u}</button>
-                  ))}
-                </div>
-              </div>
               <label>
                 Length ({f.unit})
                 <input type="number" min="0" step="any" inputMode="decimal" value={f.length} onChange={(e) => set("length", e.target.value)} />
               </label>
             </div>
-            <div className="area-badge">
-              Area: <b>{round(r.areaSqm, 4).toLocaleString("en-US")} m²</b>
-              <span className="muted"> · Sand paper {mb(r.sandpaperCost)} · Tape {mb(r.tapeCost)}</span>
-            </div>
           </section>
 
           <section className="card">
-            <h2>Pricing</h2>
+            <h2>Pricing Formula</h2>
             <div className="price-formula">
               <span className="pf-label">Cost per item<br /><b>{mb(r.unitCost)}</b></span>
               <span className="op">×</span>
@@ -244,7 +254,6 @@ export default function Calculator() {
                 <span>%</span>
               </div>
             </div>
-            <p className="muted small">Cost per item = materials (sand paper + tape) + one item manufacture cost.</p>
 
             <label className="check">
               <input type="checkbox" checked={f.discountOn} onChange={(e) => set("discountOn", e.target.checked)} />
@@ -270,15 +279,22 @@ export default function Calculator() {
               <h2>Pricing</h2>
               <span className="pill">{currency}</span>
             </div>
-            <div className="line"><span>Materials (sand paper + tape)</span><span>{m(r.materialCost)}</span></div>
-            <div className="line"><span>One item manufacture cost</span><span>{m(r.mfgCost)}</span></div>
-            <div className="line strong"><span>Cost per item</span><span>{m(r.unitCost)}</span></div>
-            <div className="line"><span>× {round(r.input.multiplier, 4)}</span><span>{m(r.afterMultiplier)}</span></div>
-            <div className="line"><span>+ {round(r.input.markupPct, 4)}%</span><span>{m(r.markupAmount)}</span></div>
-            <div className="line">
-              <span>Price</span>
-              <span className={hasDiscount ? "strike" : ""}>{m(r.originalPrice)}</span>
-            </div>
+            <button className="breakdown-toggle" onClick={() => setShowBreakdown((v) => !v)} aria-expanded={showBreakdown}>
+              {showBreakdown ? "Hide breakdown ▲" : "Show breakdown ▼"}
+            </button>
+            {showBreakdown && (
+              <div className="breakdown">
+                <div className="line"><span>Materials (sand paper + tape)</span><span>{m(r.materialCost)}</span></div>
+                <div className="line"><span>One item manufacture cost</span><span>{m(r.mfgCost)}</span></div>
+                <div className="line highlight"><span>Cost per item</span><span>{m(r.unitCost)}</span></div>
+                <div className="line"><span>× {round(r.input.multiplier, 4)}</span><span>{m(r.afterMultiplier)}</span></div>
+                <div className="line"><span>+ {round(r.input.markupPct, 4)}%</span><span>{m(r.markupAmount)}</span></div>
+                <div className="line">
+                  <span>Price</span>
+                  <span className={hasDiscount ? "strike" : ""}>{m(r.originalPrice)}</span>
+                </div>
+              </div>
+            )}
             {hasDiscount && (
               <div className="line save">
                 <span>Discount <span className="badge">{round2(r.discountPct)}% OFF</span></span>
