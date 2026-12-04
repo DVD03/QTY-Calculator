@@ -37,8 +37,6 @@ export default function Calculator() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [currency, setCurrency] = useState("");
   const [f, setF] = useState<Form>(DEFAULTS);
-  const [customerName, setCustomerName] = useState("");
-  const [projectRef, setProjectRef] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
 
@@ -118,7 +116,7 @@ export default function Calculator() {
   const saveQuote = async () => {
     setSaving(true);
     try {
-      const q = await api("/api/quotes", { body: { mode: "simple", inputs, currency, customerName, projectRef } });
+      const q = await api("/api/quotes", { body: { mode: "simple", inputs, currency } });
       flash(`Saved ${q.quoteNumber}`);
     } catch (e: any) {
       flash(e.message);
@@ -298,10 +296,6 @@ export default function Calculator() {
             </div>
 
             <div className="save-box">
-              <div className="row2">
-                <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" />
-                <input value={projectRef} onChange={(e) => setProjectRef(e.target.value)} placeholder="Project ref (optional)" />
-              </div>
               <div className="actions">
                 <button className="btn primary" disabled={saving} onClick={saveQuote}>Save quote</button>
               </div>
