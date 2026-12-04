@@ -266,7 +266,7 @@ export default function Calculator() {
           </section>
 
           <section className="card">
-            <h2>Pricing Formula</h2>
+            <h2>Pricing formula</h2>
             <div className="price-formula">
               <span className="pf-label">Cost per item<br /><b>{mb(r.unitCost)}</b></span>
               <span className="op">×</span>
@@ -309,7 +309,8 @@ export default function Calculator() {
             </button>
             {showBreakdown && (
               <div className="breakdown">
-                <div className="line"><span>Materials (sand paper + tape)</span><span>{m(r.materialCost)}</span></div>
+                <div className="line"><span>Sand paper cost</span><span>{m(r.sandpaperCost)}</span></div>
+                <div className="line"><span>Tape cost</span><span>{m(r.tapeCost)}</span></div>
                 <div className="line"><span>One item manufacture cost</span><span>{m(r.mfgCost)}</span></div>
                 <div className="line highlight"><span>Cost per item</span><span>{m(r.unitCost)}</span></div>
                 <div className="line"><span>× {round(r.input.multiplier, 4)}</span><span>{m(r.afterMultiplier)}</span></div>
