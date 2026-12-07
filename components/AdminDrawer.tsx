@@ -6,6 +6,7 @@ import type { Settings } from "@/lib/settings";
 import SuppliersTab from "./SuppliersTab";
 import CustomersTab from "./CustomersTab";
 import QuotationsTab from "./QuotationsTab";
+import SheetLogos from "./SheetLogos";
 import { useT } from "@/lib/i18n";
 
 type Tab = "suppliers" | "quotations" | "customers" | "currency" | "company";
@@ -108,7 +109,7 @@ export default function AdminDrawer({ open, admin, onClose, onAdminChange, onSav
         <div className="drawer-head">
           <h2>{t("Admin panel")}</h2>
           <div>
-            {admin && <button className="btn ghost sm" onClick={lock}>{t("Lock")}</button>}
+            
             <button className="btn ghost sm" onClick={onClose} aria-label={t("Close")}>✕</button>
           </div>
         </div>
@@ -228,6 +229,7 @@ function CompanyTab({ draft, set }: { draft: Settings; set: <K extends keyof Set
 
   return (
     <>
+      <SheetLogos />
       <p className="muted small">{t("Shown on the calculator and on customer PDF quotes.")}</p>
       <label>{t("Company name")}<input value={c.name} onChange={(e) => upd({ name: e.target.value })} /></label>
       <label>{t("Address")}<textarea rows={2} value={c.address} onChange={(e) => upd({ address: e.target.value })} /></label>
@@ -237,23 +239,6 @@ function CompanyTab({ draft, set }: { draft: Settings; set: <K extends keyof Set
       </div>
       <label>{t("VAT / Tax registration no.")}<input value={c.vat} onChange={(e) => upd({ vat: e.target.value })} /></label>
       <label>{t("Quote footer note")}<textarea rows={2} value={c.quoteFooter} onChange={(e) => upd({ quoteFooter: e.target.value })} /></label>
-      <label>{t("Logo (PNG or JPG, under 250 KB)")}
-        <input type="file" accept="image/png,image/jpeg" onChange={(e) => onLogo(e.target.files?.[0])} />
-      </label>
-      {c.logoDataUrl && (
-        <div className="logo-preview">
-          <img src={c.logoDataUrl} alt="logo" />
-          <button className="btn ghost sm" onClick={() => upd({ logoDataUrl: "" })}>{t("Remove logo")}</button>
-        </div>
-      )}
-
-      <h3>{t("Change admin PIN")}</h3>
-      <div className="row2">
-        <input type="password" inputMode="numeric" maxLength={4} placeholder={t("Current PIN")} value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, ""))} />
-        <input type="password" inputMode="numeric" maxLength={4} placeholder={t("New PIN")} value={nxt} onChange={(e) => setNxt(e.target.value.replace(/\D/g, ""))} />
-      </div>
-      <button className="btn sm" disabled={cur.length !== 4 || nxt.length !== 4} onClick={changePin}>{t("Change PIN")}</button>
-      {pinMsg && <div className="small muted">{pinMsg}</div>}
 
       <h3>{t("Rate change history")}</h3>
       {logs === null ? (

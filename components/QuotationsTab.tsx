@@ -78,8 +78,6 @@ export default function QuotationsTab() {
                 </div>
                 <div className="qt-actions">
                   <button className="btn act act-pdf sm" disabled={busyId === r.id} onClick={() => act("download", r)}><Icon name="pdf" size={15} />PDF</button>
-                  <button className="btn act act-wa sm" disabled={busyId === r.id} onClick={() => act("whatsapp", r)}><Icon name="wa" size={15} />WhatsApp</button>
-                  {(canShare || mobile) && <button className="btn act act-share sm" disabled={busyId === r.id} onClick={() => act("share", r)}><Icon name="share" size={15} />{t("Share")}</button>}
                   {r.shareToken && <button className="btn ghost sm" onClick={async () => {
                     const link = quoteLink(r, lang);
                     try { await navigator.clipboard.writeText(link); } catch { window.prompt(t("Copy link"), link); }

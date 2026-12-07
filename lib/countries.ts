@@ -15,7 +15,7 @@ const RAW =
 export type Country = { iso: string; dial: string };
 export const COUNTRIES: Country[] = RAW.split(/\s+/).map((s) => ({ iso: s.slice(0, 2), dial: s.slice(2) }));
 
-export const DEFAULT_COUNTRY = "LK";
+export const DEFAULT_COUNTRY = "IT";
 
 export function countryName(iso: string, lang: string) {
   try {

@@ -55,12 +55,12 @@ export default function CustomerQuote({ token }: { token: string }) {
     <div className="cq-wrap">
       <div className="cq-card">
         <div className="cq-logos">
-          <img src="/logo-pdf.jpg" alt={co.name} />
-          <img src="/logo-lombarda.jpg" alt="Abrasivi Lombarda" />
+          <img src="/api/logo/lk" alt={co.name} />
+          <img src="/api/logo/it" alt="Abrasivi Lombarda" />
         </div>
         <div className="cq-head">
           <div>
-            <div className="cq-label">{t("QUOTATION")}</div>
+            <div className="cq-label">{t("CALCULATION SHEET")}</div>
             <h1>{q.quoteNumber}</h1>
             <div className="muted small">{t("Date")}: {created.toLocaleDateString(locale)} · {t("Valid until")}: {valid.toLocaleDateString(locale)}</div>
           </div>
@@ -69,7 +69,7 @@ export default function CustomerQuote({ token }: { token: string }) {
             <option value="it">IT</option>
           </select>
         </div>
-        {q.customerName && <div className="cq-for"><span className="muted small">{t("QUOTATION FOR")}</span><b>{q.customerName}</b></div>}
+        {q.customerName && <div className="cq-for"><span className="muted small">{t("PREPARED FOR")}</span><b>{q.customerName}</b></div>}
         <div className="cq-lines">
           <div><span>{t("Description")}</span><b>{q.product || t("Abrasive item")}</b></div>
           <div><span>{t("Size")}</span><b>{round2(q.heightCm * 10)} × {round2(q.lengthCm * 10)} mm</b></div>

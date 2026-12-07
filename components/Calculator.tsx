@@ -9,8 +9,9 @@ import type { SupplierView } from "@/models/Supplier";
 import AdminDrawer from "./AdminDrawer";
 import Icon from "./Icon";
 import QuoteHistory from "./QuoteHistory";
-import QuoteDialog, { type CustomerInput, type QuoteAction } from "./QuoteDialog";
-import { canShareFiles, isMobileDevice, preOpenWindow, sendQuote } from "@/lib/sendQuote";
+import CustomerFields from "./CustomerFields";
+import { downloadQuotePdf } from "@/lib/pdf";
+import { joinPhone } from "@/lib/countries";
 import { LANGS, LANG_KEY, LangContext, isLang, makeT, type Lang } from "@/lib/i18n";
 
 type Unit = "mm" | "cm" | "m";
@@ -33,6 +34,9 @@ const DEFAULTS = {
   productId: "",
   supDiscType: "pct" as "pct" | "amount",
   supDiscValue: "",
+  customerName: "",
+  customerIso: "IT",
+  customerPhone: "",
   discountOn: false,
   discountType: "pct" as "pct" | "amount",
   discountValue: "",
@@ -42,7 +46,7 @@ type Form = typeof DEFAULTS;
 export default function Calculator() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [admin, setAdmin] = useState(false);
+  const [admin, setAdmin] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [currency, setCurrency] = useState("");
@@ -54,14 +58,7 @@ export default function Calculator() {
   const [showAdv, setShowAdv] = useState(false);
   const [suppliers, setSuppliers] = useState<SupplierView[]>([]);
   const [draftReady, setDraftReady] = useState(false);
-  const [quoteAction, setQuoteAction] = useState<QuoteAction | null>(null);
   const [quoting, setQuoting] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => {
-    setCanShare(canShareFiles());
-    setMobile(isMobileDevice());
-  }, []);
   const savedCurrency = useRef("");
   const [lang, setLang] = useState<Lang>("en");
   const t = useMemo(() => makeT(lang), [lang]);
@@ -197,10 +194,18 @@ export default function Calculator() {
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
 
+  // Save the calculation (with the customer from Advanced option) as a quotation in the system.
+  const postQuote = () => api("/api/quotes", { body: {
+    mode: "simple", inputs, currency,
+    supplierName: selSupplier?.name || "", productName: selProduct?.name || "",
+    grossPrice: gross, supplierDiscountType: f.supDiscType, supplierDiscountValue: num(f.supDiscValue),
+    customerName: f.customerName.trim(), customerPhone: joinPhone(f.customerIso, f.customerPhone), quantity: 1,
+  } });
+
   const saveQuote = async () => {
     setSaving(true);
     try {
-      const q = await api("/api/quotes", { body: { mode: "simple", inputs, currency, supplierName: selSupplier?.name || "", productName: selProduct?.name || "", grossPrice: gross, supplierDiscountType: f.supDiscType, supplierDiscountValue: num(f.supDiscValue) } });
+      const q = await postQuote();
       flash(t("Saved {n}", { n: q.quoteNumber }));
     } catch (e: any) {
       flash(e.message);
@@ -209,25 +214,14 @@ export default function Calculator() {
     }
   };
 
-  // Create a customer quotation: save it (with the customer), build the PDF, then download / WhatsApp / share.
-  const createQuotation = async (c: CustomerInput) => {
-    const action = quoteAction;
-    if (!action) return;
-    // open the WhatsApp tab now, while the click still counts as a user action (pop-up blockers)
-    const waWin = preOpenWindow(action);
+  // Download: saves it too, then downloads the calculation sheet PDF straight away (no popup)
+  const downloadSheet = async () => {
     setQuoting(true);
     try {
-      const q = await api("/api/quotes", { body: {
-        mode: "simple", inputs, currency,
-        supplierName: selSupplier?.name || "", productName: selProduct?.name || "",
-        grossPrice: gross, supplierDiscountType: f.supDiscType, supplierDiscountValue: num(f.supDiscValue),
-        customerName: c.name, customerPhone: c.phone, quantity: c.quantity,
-      } });
-      await sendQuote(action, q, lang, waWin);
-      setQuoteAction(null);
-      flash(t("Quotation {n} ready", { n: q.quoteNumber }));
+      const q = await postQuote();
+      await downloadQuotePdf(q, lang);
+      flash(t("Saved {n}", { n: q.quoteNumber }));
     } catch (e: any) {
-      if (waWin && !waWin.closed) waWin.close();
       flash(e.message);
     } finally {
       setQuoting(false);
@@ -280,7 +274,7 @@ export default function Calculator() {
             <button className="collapse-head" onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv}>
               <h2>{t("Advanced option")}</h2>
               <span className="adv-summary">
-                {!showAdv && (selSupplier ? `${selSupplier.name}${selProduct ? " · " + selProduct.name : ""}` : "")}
+                {!showAdv && [selSupplier ? `${selSupplier.name}${selProduct ? " · " + selProduct.name : ""}` : "", f.customerName.trim()].filter(Boolean).join(" · ")}
                 <span className="chev">{showAdv ? "▲" : "▼"}</span>
               </span>
             </button>
@@ -324,6 +318,8 @@ export default function Calculator() {
                   <span>{t("Sandpaper cost")} = {t("Gross price")}{supDisc > 0 ? ` − ${t("discount")}` : ""}</span>
                   <b>{mb(netRate)} / m²</b>
                 </div>
+                <div className="adv-sub">{t("Customer")}</div>
+                <CustomerFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} />
                 {suppliers.length === 0 && <div className="tiny muted">{t("No producers yet. Add them in Advanced Settings → Producers.")}</div>}
               </div>
             )}
@@ -481,9 +477,7 @@ export default function Calculator() {
             <div className="save-box">
               <div className="actions quote-actions">
                 <button className="btn act act-save" disabled={saving} onClick={saveQuote}><Icon name="save" />{t("Save calculation")}</button>
-                <button className="btn act act-pdf" onClick={() => setQuoteAction("download")}><Icon name="pdf" />{t("Download quotation")}</button>
-                <button className="btn act act-wa" onClick={() => setQuoteAction("whatsapp")}><Icon name="wa" />{t("WhatsApp")}</button>
-                {(canShare || mobile) && <button className="btn act act-share" onClick={() => setQuoteAction("share")}><Icon name="share" />{t("Share")}</button>}
+                <button className="btn act act-pdf" disabled={quoting} onClick={downloadSheet}><Icon name="pdf" />{quoting ? t("Please wait…") : t("Download PDF")}</button>
               </div>
             </div>
           </div>
@@ -492,7 +486,6 @@ export default function Calculator() {
 
       <AdminDrawer open={drawerOpen} admin={admin} onClose={() => setDrawerOpen(false)} onAdminChange={setAdmin} onSaved={() => { loadSettings(); loadSuppliers(); }} />
       {historyOpen && <QuoteHistory admin={admin} currencies={settings.currencies} onClose={() => setHistoryOpen(false)} />}
-      {quoteAction && <QuoteDialog action={quoteAction} busy={quoting} onClose={() => { if (!quoting) setQuoteAction(null); }} onSubmit={createQuotation} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
     </LangContext.Provider>

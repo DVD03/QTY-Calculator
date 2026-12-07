@@ -43,6 +43,9 @@ const SystemSettingsSchema = new Schema(
       quoteFooter: { type: String, default: "Prices valid for 30 days from the quote date." },
     },
     adminPinHash: { type: String, default: "" },
+    // calculation sheet logos (data URLs); empty = built-in default
+    sheetLogoLk: { type: String, default: "" },
+    sheetLogoIt: { type: String, default: "" },
   },
   { timestamps: true, collection: "SystemSettings" }
 );

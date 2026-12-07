@@ -32,19 +32,14 @@ const pdfSymbol = (sym: string, code: string) =>
 // keep text inside the PDF font's character set
 const safe = (s: string) => String(s ?? "").replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ€]/g, "");
 
-const imgCache = new Map<string, Promise<{ data: string; w: number; h: number } | null>>();
-function loadImage(url: string) {
-  if (!imgCache.has(url)) {
-    imgCache.set(url, (async () => {
-      try {
-        const blob = await (await fetch(url)).blob();
-        const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(blob); });
-        const dim = await new Promise<{ w: number; h: number }>((res, rej) => { const i = new Image(); i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = rej; i.src = data; });
-        return { data, ...dim };
-      } catch { return null; }
-    })());
-  }
-  return imgCache.get(url)!;
+// fetched fresh every time, so a logo changed in Advanced Settings shows straight away
+async function loadImage(url: string): Promise<{ data: string; w: number; h: number } | null> {
+  try {
+    const blob = await (await fetch(url, { cache: "no-store" })).blob();
+    const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(blob); });
+    const dim = await new Promise<{ w: number; h: number }>((res, rej) => { const i = new Image(); i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = rej; i.src = data; });
+    return { data, ...dim };
+  } catch { return null; }
 }
 
 export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
@@ -64,24 +59,17 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   const locale = lang === "it" ? "it-IT" : "en-GB";
   const fmtDate = (d: Date) => d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 
-  // ---- Header: both logos ----
-  const [ownLogo, partnerLogo] = await Promise.all([
-    c.logoDataUrl ? Promise.resolve(null) : loadImage("/logo-pdf.jpg"),
-    loadImage("/logo-lombarda.jpg"),
-  ]);
+  // ---- Header: Lankan logo (left) and Italy logo (right), same size boxes ----
+  const [lkLogo, itLogo] = await Promise.all([loadImage(`/api/logo/lk?t=${Date.now()}`), loadImage(`/api/logo/it?t=${Date.now()}`)]);
+  const LOGO_W = 62, LOGO_H = 22;
   const putImg = (img: { data: string; w: number; h: number }, x: number, y: number, maxW: number, maxH: number, alignRight = false) => {
     const k = Math.min(maxW / img.w, maxH / img.h);
     const w = img.w * k, h = img.h * k;
     const fmt = img.data.startsWith("data:image/png") ? "PNG" : "JPEG";
     doc.addImage(img.data, fmt, alignRight ? x - w : x, y + (maxH - h) / 2, w, h);
   };
-  if (c.logoDataUrl) {
-    try {
-      const p = doc.getImageProperties(c.logoDataUrl);
-      putImg({ data: c.logoDataUrl, w: p.width, h: p.height }, L, 10, 70, 22);
-    } catch { /* ignore bad logo */ }
-  } else if (ownLogo) putImg(ownLogo, L, 10, 70, 22);
-  if (partnerLogo) putImg(partnerLogo, R, 8, 40, 26, true);
+  if (lkLogo) putImg(lkLogo, L, 10, LOGO_W, LOGO_H);
+  if (itLogo) putImg(itLogo, R, 10, LOGO_W, LOGO_H, true);
 
   doc.setFillColor(...red).rect(L, 37, (R - L) * 0.6, 1.2, "F");
   doc.setFillColor(...navy).rect(L + (R - L) * 0.6, 37, (R - L) * 0.4, 1.2, "F");
@@ -98,7 +86,7 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   ].filter((l) => l && l.trim()).flatMap((l) => doc.splitTextToSize(safe(l), 100));
   compLines.forEach((l: string, i: number) => doc.text(l, L, y + 5 + i * 4));
 
-  doc.setFont("helvetica", "bold").setFontSize(22).setTextColor(...red).text(t("QUOTATION"), R, y + 1, { align: "right" });
+  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...red).text(t("CALCULATION SHEET"), R, y + 1, { align: "right" });
   const created = new Date(q.createdAt);
   const valid = new Date(created.getTime() + 30 * 86400_000);
   const meta: [string, string][] = [
@@ -118,7 +106,7 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   // ---- Customer box ----
   const boxH = q.customerPhone ? 20 : 15;
   doc.setFillColor(245, 247, 250).setDrawColor(226, 230, 236).roundedRect(L, y, R - L, boxH, 2, 2, "FD");
-  doc.setFont("helvetica", "bold").setFontSize(8).setTextColor(...red).text(t("QUOTATION FOR"), L + 4, y + 5.5);
+  doc.setFont("helvetica", "bold").setFontSize(8).setTextColor(...red).text(t("PREPARED FOR"), L + 4, y + 5.5);
   doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(...navy).text(safe(q.customerName || "-"), L + 4, y + 11);
   if (q.customerPhone) doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...grey).text(`${t("Phone")}: ${safe(q.customerPhone)}`, L + 4, y + 16);
   if (q.projectRef) doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...grey).text(`${t("Project")}: ${safe(q.projectRef)}`, R - 4, y + 11, { align: "right" });

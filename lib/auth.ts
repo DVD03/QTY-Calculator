@@ -50,7 +50,10 @@ export function verifySessionToken(token: string | undefined): boolean {
   return Number.isFinite(exp) && exp > Date.now();
 }
 
+// The PIN on Advanced Settings was removed at the client's request (2026-12-07):
+// every visitor of the app has admin access. Set ADMIN_REQUIRE_PIN=1 to bring it back.
 export async function isAdmin(): Promise<boolean> {
+  if (process.env.ADMIN_REQUIRE_PIN !== "1") return true;
   const c = await cookies();
   return verifySessionToken(c.get(ADMIN_COOKIE)?.value);
 }
