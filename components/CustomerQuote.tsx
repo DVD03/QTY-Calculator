@@ -84,7 +84,6 @@ export default function CustomerQuote({ token }: { token: string }) {
         </div>
         <div className="cq-foot muted small">
           <b>{co.name}</b>
-          {co.address.split("\n").map((l) => <div key={l}>{l}</div>)}
           {co.phone && <div>{t("Tel")}: {co.phone}</div>}
         </div>
       </div>

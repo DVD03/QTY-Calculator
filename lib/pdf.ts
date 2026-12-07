@@ -79,14 +79,13 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...navy).text(safe(c.name), L, y);
   doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...grey);
   const compLines = [
-    ...String(c.address || "").split(/\r?\n/),
     c.phone ? `${t("Tel")}: ${c.phone}` : "",
     c.email ? `${t("Email")}: ${c.email}` : "",
     c.vat ? `${t("VAT / Tax No")}: ${c.vat}` : "",
   ].filter((l) => l && l.trim()).flatMap((l) => doc.splitTextToSize(safe(l), 100));
   compLines.forEach((l: string, i: number) => doc.text(l, L, y + 5 + i * 4));
 
-  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...red).text(t("CALCULATION SHEET"), R, y + 1, { align: "right" });
+  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(0, 0, 0).text(t("CALCULATION SHEET"), R, y + 1, { align: "right" });
   const created = new Date(q.createdAt);
   const valid = new Date(created.getTime() + 30 * 86400_000);
   const meta: [string, string][] = [
