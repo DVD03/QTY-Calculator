@@ -31,14 +31,13 @@ export default function CustomerFields({ value, onChange }: { value: CustomerVal
 
   const pick = (s: Suggestion) => {
     picked.current = s.name;
-    const sp = s.phone ? splitPhone(s.phone) : null;
-    onChange({ customerName: s.name, ...(sp ? { customerIso: sp.iso, customerPhone: sp.national } : s.phone ? { customerPhone: s.phone } : {}) });
+    onChange({ customerName: s.name });
     setSugs([]);
     setShow(false);
   };
 
   return (
-    <div className="row2">
+    <div>
       <label className="qd-name">
         {t("Customer name")}
         <input
@@ -57,21 +56,12 @@ export default function CustomerFields({ value, onChange }: { value: CustomerVal
           <div className="sugs" role="listbox">
             {sugs.map((s, i) => (
               <button type="button" key={s.id} className={`sug ${i === hi ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)}>
-                <b>{s.name}</b>{s.phone && <span>{s.phone}</span>}
+                <b>{s.name}</b>
               </button>
             ))}
           </div>
         )}
       </label>
-      <div className="field">
-        <span className="label">{t("Phone number")}</span>
-        <div className="phone-row">
-          <select value={value.customerIso} onChange={(e) => onChange({ customerIso: e.target.value })} aria-label={t("Country")}>
-            {countries.map((c) => <option key={c.iso} value={c.iso}>{c.label} +{c.dial}</option>)}
-          </select>
-          <input type="tel" inputMode="tel" value={value.customerPhone} onChange={(e) => onChange({ customerPhone: e.target.value })} placeholder="331 234 5678" aria-label={t("Phone number")} />
-        </div>
-      </div>
     </div>
   );
 }

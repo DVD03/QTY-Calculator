@@ -10,6 +10,8 @@ import AdminDrawer from "./AdminDrawer";
 import Icon from "./Icon";
 import QuoteHistory from "./QuoteHistory";
 import CustomerFields from "./CustomerFields";
+import SendDialog from "./SendDialog";
+import { canShareFiles, sendQuote } from "@/lib/sendQuote";
 import { downloadQuotePdf } from "@/lib/pdf";
 import { joinPhone } from "@/lib/countries";
 import { LANGS, LANG_KEY, LangContext, isLang, makeT, type Lang } from "@/lib/i18n";
@@ -47,6 +49,7 @@ export default function Calculator() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [loadError, setLoadError] = useState("");
   const [admin, setAdmin] = useState(true);
+  const [sendOpen, setSendOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [currency, setCurrency] = useState("");
@@ -199,7 +202,7 @@ export default function Calculator() {
     mode: "simple", inputs, currency,
     supplierName: selSupplier?.name || "", productName: selProduct?.name || "",
     grossPrice: gross, supplierDiscountType: f.supDiscType, supplierDiscountValue: num(f.supDiscValue),
-    customerName: f.customerName.trim(), customerPhone: joinPhone(f.customerIso, f.customerPhone), quantity: 1,
+    customerName: f.customerName.trim(), customerPhone: "", quantity: 1,
   } });
 
   const saveQuote = async () => {
@@ -220,6 +223,29 @@ export default function Calculator() {
     try {
       const q = await postQuote();
       await downloadQuotePdf(q, lang);
+      flash(t("Saved {n}", { n: q.quoteNumber }));
+    } catch (e: any) {
+      flash(e.message);
+    } finally {
+      setQuoting(false);
+    }
+  };
+
+  // WhatsApp: saves it, then opens the WhatsApp chat of the chosen number (owner by default)
+  const sendWhatsApp = async (number: string, win: Window | null) => {
+    const q = await postQuote();
+    await sendQuote("whatsapp", { ...q, customerPhone: number }, lang, win);
+    flash(t("Saved {n}", { n: q.quoteNumber }));
+  };
+
+  // Share: saves it, then opens the phone's share menu with the PDF. Where the browser can't
+  // share files (computer, or app not on https), the WhatsApp number picker opens instead.
+  const shareSheet = async () => {
+    if (!canShareFiles()) { setSendOpen(true); return; }
+    setQuoting(true);
+    try {
+      const q = await postQuote();
+      await sendQuote("share", q, lang);
       flash(t("Saved {n}", { n: q.quoteNumber }));
     } catch (e: any) {
       flash(e.message);
@@ -475,9 +501,11 @@ export default function Calculator() {
             </div>
 
             <div className="save-box">
-              <div className="actions quote-actions">
-                <button className="btn act act-save" disabled={saving} onClick={saveQuote}><Icon name="save" />{t("Save calculation")}</button>
+              <div className="actions quote-actions main3">
+                <button className="btn act act-save" disabled={saving} onClick={saveQuote}><Icon name="save" size={22} />{t("Save calculation")}</button>
                 <button className="btn act act-pdf" disabled={quoting} onClick={downloadSheet}><Icon name="pdf" />{quoting ? t("Please wait…") : t("Download PDF")}</button>
+                <button className="btn act act-wa" disabled={quoting} onClick={() => setSendOpen(true)}><Icon name="wa" />WhatsApp</button>
+                <button className="btn act act-share" disabled={quoting} onClick={shareSheet}><Icon name="share" />{t("Share")}</button>
               </div>
             </div>
           </div>
@@ -486,6 +514,7 @@ export default function Calculator() {
 
       <AdminDrawer open={drawerOpen} admin={admin} onClose={() => setDrawerOpen(false)} onAdminChange={setAdmin} onSaved={() => { loadSettings(); loadSuppliers(); }} />
       {historyOpen && <QuoteHistory admin={admin} currencies={settings.currencies} onClose={() => setHistoryOpen(false)} />}
+      {sendOpen && <SendDialog onClose={() => setSendOpen(false)} onSend={sendWhatsApp} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
     </LangContext.Provider>

@@ -9,13 +9,14 @@ export const COMPANY_DEFAULTS = {
   quoteFooter: "Prices valid for 30 days from the quote date.",
 };
 
-const PLACEHOLDERS = new Set(["", "your company name", "italanka abrasive", "street, city, country", "+00 000 000 000", "sales@example.com"]);
+const PLACEHOLDERS = new Set(["your company name", "street, city, country", "+00 000 000 000", "sales@example.com"]);
 
 type Company = Partial<typeof COMPANY_DEFAULTS>;
 
 export function companyWithDefaults(c: Company | undefined): typeof COMPANY_DEFAULTS {
   const pick = (k: keyof typeof COMPANY_DEFAULTS) => {
     const v = String(c?.[k] ?? "").trim();
+    if (!v) return k === "name" ? COMPANY_DEFAULTS.name : "";
     return PLACEHOLDERS.has(v.toLowerCase()) ? COMPANY_DEFAULTS[k] : v;
   };
   return {

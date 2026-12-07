@@ -46,6 +46,10 @@ const SystemSettingsSchema = new Schema(
     // calculation sheet logos (data URLs); empty = built-in default
     sheetLogoLk: { type: String, default: "" },
     sheetLogoIt: { type: String, default: "" },
+    // WhatsApp numbers offered when sending a calculation sheet (first = default, the owner)
+    shareNumbers: { type: [String], default: ["+39 331 999 1293"] },
+    // business-card company details were filled in once; after that the admin's edits are kept as typed
+    companyFilled: { type: Boolean, default: false },
   },
   { timestamps: true, collection: "SystemSettings" }
 );

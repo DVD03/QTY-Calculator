@@ -52,8 +52,9 @@ export async function getSettingsDoc() {
   const co = doc.company || {};
   const filled = companyWithDefaults(co);
   const keys = ["name", "address", "phone", "email"] as const;
-  if (keys.some((k) => String(co[k] ?? "") !== filled[k])) {
+  if (!doc.companyFilled) {
     for (const k of keys) doc.set(`company.${k}`, filled[k]);
+    doc.set("companyFilled", true);
     await doc.save();
   }
   return doc;
