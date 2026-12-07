@@ -1,12 +1,13 @@
 import { getSettingsDoc, toCost, toPlain } from "@/lib/settings";
 import { computeQuote } from "@/lib/quote";
 import { isAdmin } from "@/lib/auth";
-import { Quote } from "@/models/Quote";
+import { Quote, newShareToken } from "@/models/Quote";
 import { nextQuoteNumber } from "@/models/Counter";
 import { fail, handle, json } from "@/lib/http";
 import { publicQuote } from "@/lib/quoteView";
 import { simpleCalculate } from "@/lib/simpleCalc";
 import { resolveCurrency } from "@/lib/quote";
+import { cleanName, cleanPhone, recordCustomer } from "@/models/Customer";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,17 @@ export async function GET(req: Request) {
     const filter: any = {};
     if (q) {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.$or = [{ quoteNumber: rx }, { customerName: rx }, { projectRef: rx }];
+      filter.$or = [{ quoteNumber: rx }, { customerName: rx }, { customerPhone: rx }, { projectRef: rx }];
     }
     if (currency) filter.currency = currency;
     const docs = await Quote.find(filter).sort({ createdAt: -1 }).limit(500).lean();
+    // older quotes get their customer link token on first listing
+    for (const d of docs as any[]) {
+      if (!d.shareToken) {
+        d.shareToken = newShareToken();
+        await Quote.updateOne({ _id: d._id }, { $set: { shareToken: d.shareToken } });
+      }
+    }
     return json(docs.map((d: any) => publicQuote(d, admin)));
   });
 }
@@ -73,14 +81,20 @@ async function saveSimple(body: any, s: ReturnType<typeof toPlain>) {
   const r = simpleCalculate(body.inputs || {});
   const currency = resolveCurrency(s, body.currency);
   const quoteNumber = await nextQuoteNumber();
+  const qty = Math.min(1_000_000, Math.max(1, Math.round(Number(body.quantity) || 1)));
+  const supplierName = String(body.supplierName || "").slice(0, 120);
+  const productName = String(body.productName || "").slice(0, 120);
   const doc = await Quote.create({
     quoteNumber,
-    customerName: String(body.customerName || "").slice(0, 120),
+    shareToken: newShareToken(),
+    customerName: cleanName(body.customerName),
+    customerPhone: cleanPhone(body.customerPhone),
+    product: [supplierName, productName].filter(Boolean).join(" "),
     projectRef: String(body.projectRef || "").slice(0, 120),
     lengthCm: r.input.lengthCm,
     heightCm: r.input.heightCm,
     tapeEdges: r.input.tapeEdges,
-    quantity: 1,
+    quantity: qty,
     multiplier: r.input.multiplier,
     tierName: "",
     baseCurrency: s.baseCurrency,
@@ -92,14 +106,15 @@ async function saveSimple(body: any, s: ReturnType<typeof toPlain>) {
     discountAmount: r.discountAmount,
     originalPrice: r.originalPrice,
     finalPrice: r.finalPrice,
-    grandTotal: r.finalPrice,
+    grandTotal: r.finalPrice * qty,
     unitCost: r.unitCost,
     netProfit: r.netProfit,
-    grandProfit: r.netProfit,
+    grandProfit: r.netProfit * qty,
     marginPct: r.marginPct,
-    costSnapshot: { mode: "simple", ...r.input },
+    costSnapshot: { mode: "simple", ...r.input, supplierName, productName, grossPrice: Number(body.grossPrice) || 0, supplierDiscountType: body.supplierDiscountType === "amount" ? "amount" : "pct", supplierDiscountValue: Number(body.supplierDiscountValue) || 0 },
     breakdown: r,
     company: s.company,
   });
+  if (doc.customerName) await recordCustomer(doc.customerName, doc.customerPhone, quoteNumber);
   return doc.toObject();
 }

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "import:suppliers": "tsx --env-file=.env.local scripts/import-suppliers.ts"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

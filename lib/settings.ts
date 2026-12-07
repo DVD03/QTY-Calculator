@@ -1,3 +1,4 @@
+import { companyWithDefaults } from "./company";
 import { dbConnect } from "./db";
 import { SystemSettings } from "@/models/SystemSettings";
 import { hashPin } from "./auth";
@@ -46,6 +47,14 @@ export async function getSettingsDoc() {
       ],
       adminPinHash: hashPin(process.env.ADMIN_DEFAULT_PIN || "1234"),
     });
+  }
+  // One-time fill of the business-card company details where the old placeholders are still saved
+  const co = doc.company || {};
+  const filled = companyWithDefaults(co);
+  const keys = ["name", "address", "phone", "email"] as const;
+  if (keys.some((k) => String(co[k] ?? "") !== filled[k])) {
+    for (const k of keys) doc.set(`company.${k}`, filled[k]);
+    await doc.save();
   }
   return doc;
 }

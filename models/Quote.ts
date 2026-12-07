@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import mongoose, { Schema } from "mongoose";
 
 const QuoteSchema = new Schema(
@@ -5,6 +6,10 @@ const QuoteSchema = new Schema(
     quoteNumber: { type: String, unique: true, index: true },
     customerName: { type: String, default: "" },
     projectRef: { type: String, default: "" },
+    customerPhone: { type: String, default: "" },
+    product: { type: String, default: "" },
+    // random token for the customer view / download link (/q/<token>)
+    shareToken: { type: String, index: true, sparse: true },
     lengthCm: Number,
     heightCm: Number,
     tapeEdges: Number,
@@ -34,5 +39,7 @@ const QuoteSchema = new Schema(
   },
   { timestamps: true, collection: "Quotes" }
 );
+
+export const newShareToken = () => randomBytes(16).toString("base64url");
 
 export const Quote = mongoose.models.Quote || mongoose.model("Quote", QuoteSchema);
