@@ -52,7 +52,9 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   const L = 15, R = W - 15;
   const sym = pdfSymbol(q.currencySymbol, q.currency);
   const m = (base: number) => formatMoney(base * q.exchangeRate, sym);
-  const c = companyWithDefaults(q.company);
+  const c0 = companyWithDefaults(q.company);
+  // company name without the legal suffix (srl / s.r.l.) on the sheet
+  const c = { ...c0, name: c0.name.replace(/[\s,]*\b(s\.?\s?r\.?\s?l\.?)\s*$/i, "").trim() || c0.name };
   const navy: [number, number, number] = [17, 24, 39];
   const red: [number, number, number] = [220, 38, 38];
   const grey: [number, number, number] = [100, 106, 118];
