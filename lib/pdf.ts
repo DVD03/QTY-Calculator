@@ -168,11 +168,6 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   doc.setFont("helvetica", "bold").setFontSize(11.5).setTextColor(255).text(t("TOTAL"), tx, y + 1.5);
   doc.text(m(q.grandTotal), R - 2, y + 1.5, { align: "right" });
   y += 11;
-  if (hasDisc) {
-    doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(22, 101, 52);
-    doc.text(t("You save {v}", { v: m(q.discountAmount * q.quantity) }), R, y, { align: "right" });
-    y += 6;
-  }
 
   // ---- Terms and signature ----
   y = Math.max(y + 4, (doc as any).lastAutoTable.finalY + 40);
