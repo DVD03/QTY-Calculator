@@ -59,33 +59,21 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   const locale = lang === "it" ? "it-IT" : "en-GB";
   const fmtDate = (d: Date) => d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 
-  // ---- Header: Lankan logo (left) and Italy logo (right), same size boxes ----
+  // ---- Header: Italy logo on top, Lankan logo below it (left, same size boxes);
+  //      title and quotation details on the right ----
   const [lkLogo, itLogo] = await Promise.all([loadImage(`/api/logo/lk?t=${Date.now()}`), loadImage(`/api/logo/it?t=${Date.now()}`)]);
-  const LOGO_W = 62, LOGO_H = 22;
-  const putImg = (img: { data: string; w: number; h: number }, x: number, y: number, maxW: number, maxH: number, alignRight = false) => {
+  const LOGO_W = 58, LOGO_H = 18, TOP = 10, GAP = 4;
+  const putImg = (img: { data: string; w: number; h: number }, x: number, y: number, maxW: number, maxH: number) => {
     const k = Math.min(maxW / img.w, maxH / img.h);
     const w = img.w * k, h = img.h * k;
     const fmt = img.data.startsWith("data:image/png") ? "PNG" : "JPEG";
-    doc.addImage(img.data, fmt, alignRight ? x - w : x, y + (maxH - h) / 2, w, h);
+    doc.addImage(img.data, fmt, x, y + (maxH - h) / 2, w, h);
   };
-  if (lkLogo) putImg(lkLogo, L, 10, LOGO_W, LOGO_H);
-  if (itLogo) putImg(itLogo, R, 10, LOGO_W, LOGO_H, true);
+  if (itLogo) putImg(itLogo, L, TOP, LOGO_W, LOGO_H);
+  if (lkLogo) putImg(lkLogo, L, TOP + LOGO_H + GAP, LOGO_W, LOGO_H);
+  const headBottom = TOP + LOGO_H * 2 + GAP;
 
-  doc.setFillColor(...red).rect(L, 37, (R - L) * 0.6, 1.2, "F");
-  doc.setFillColor(...navy).rect(L + (R - L) * 0.6, 37, (R - L) * 0.4, 1.2, "F");
-
-  // ---- Company (left) and quotation details (right) ----
-  let y = 45;
-  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...navy).text(safe(c.name), L, y);
-  doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...grey);
-  const compLines = [
-    c.phone ? `${t("Tel")}: ${c.phone}` : "",
-    c.email ? `${t("Email")}: ${c.email}` : "",
-    c.vat ? `${t("VAT / Tax No")}: ${c.vat}` : "",
-  ].filter((l) => l && l.trim()).flatMap((l) => doc.splitTextToSize(safe(l), 100));
-  compLines.forEach((l: string, i: number) => doc.text(l, L, y + 5 + i * 4));
-
-  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(0, 0, 0).text(t("CALCULATION SHEET"), R, y + 1, { align: "right" });
+  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(0, 0, 0).text(t("CALCULATION SHEET"), R, TOP + 6, { align: "right" });
   const created = new Date(q.createdAt);
   const valid = new Date(created.getTime() + 30 * 86400_000);
   const meta: [string, string][] = [
@@ -96,11 +84,27 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   ];
   doc.setFontSize(9);
   meta.forEach(([k, v], i) => {
-    doc.setFont("helvetica", "normal").setTextColor(...grey).text(`${k}:`, R - 32, y + 8 + i * 5, { align: "right" });
-    doc.setFont("helvetica", "bold").setTextColor(...navy).text(safe(v), R, y + 8 + i * 5, { align: "right" });
+    const my = TOP + 15 + i * 5.5;
+    doc.setFont("helvetica", "normal").setTextColor(...grey).text(`${k}:`, R - 32, my, { align: "right" });
+    doc.setFont("helvetica", "bold").setTextColor(...navy).text(safe(v), R, my, { align: "right" });
   });
 
-  y = Math.max(y + 5 + compLines.length * 4, y + 8 + meta.length * 5) + 6;
+  const lineY = headBottom + 5;
+  doc.setFillColor(...red).rect(L, lineY, (R - L) * 0.6, 1.2, "F");
+  doc.setFillColor(...navy).rect(L + (R - L) * 0.6, lineY, (R - L) * 0.4, 1.2, "F");
+
+  // ---- Company ----
+  let y = lineY + 9;
+  doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...navy).text(safe(c.name), L, y);
+  doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...grey);
+  const compLines = [
+    c.phone ? `${t("Tel")}: ${c.phone}` : "",
+    c.email ? `${t("Email")}: ${c.email}` : "",
+    c.vat ? `${t("VAT / Tax No")}: ${c.vat}` : "",
+  ].filter((l) => l && l.trim()).flatMap((l) => doc.splitTextToSize(safe(l), 180));
+  compLines.forEach((l: string, i: number) => doc.text(l, L, y + 5 + i * 4));
+
+  y = y + 5 + compLines.length * 4 + 4;
 
   // ---- Customer box ----
   const boxH = q.customerPhone ? 20 : 15;
@@ -115,7 +119,7 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   const hMm = round2(q.heightCm * 10), lMm = round2(q.lengthCm * 10);
   const area = round2((q.lengthCm * q.heightCm) / 10000);
   const hasDisc = q.discountAmount > 0.000001;
-  const desc = `${safe(q.product || t("Abrasive item"))}\n${t("Size")}: ${hMm} × ${lMm} mm (${area} m²)`;
+  const desc = `${safe(q.product || t("Abrasive item"))}\n${t("Size")}: ${hMm} × ${lMm} mm`;
   autoTable(doc, {
     startY: y,
     head: [["#", t("Description"), t("Qty"), t("Unit price"), ...(hasDisc ? [t("Discount")] : []), t("Net unit"), t("Amount")]],

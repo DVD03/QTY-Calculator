@@ -487,3 +487,7 @@ select.unit-mini { width: auto; padding: 3px 24px 3px 8px; font-size: 0.8rem; bo
 @media (max-width: 380px) { .quote-actions.main3 .btn { font-size: 0.8rem; padding-left: 6px; padding-right: 6px; } }
 .send-num select { width: 118px; flex: 0 0 118px; margin: 0; padding-left: 6px; padding-right: 4px; }
 .send-dlg { width: min(480px, 100%); }
+/* Save calculation = theme blue (main action); Download PDF = brand red */
+.btn.act-save, .btn.act-save:hover:not(:disabled) { background: linear-gradient(135deg, #2563eb, #1e3a8a); color: #fff; }
+.btn.act-pdf, .btn.act-pdf:hover:not(:disabled) { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+.quote-actions.main3 .btn.act-save { box-shadow: 0 8px 22px rgba(37, 99, 235, 0.38); outline-color: rgba(37, 99, 235, 0.22); }

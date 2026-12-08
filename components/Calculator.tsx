@@ -306,6 +306,7 @@ export default function Calculator() {
             </button>
             {showAdv && (
               <div className="collapse-body">
+                <CustomerFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} />
                 <div className="row2">
                   <label>
                     {t("Producer")}
@@ -344,8 +345,6 @@ export default function Calculator() {
                   <span>{t("Sandpaper cost")} = {t("Gross price")}{supDisc > 0 ? ` − ${t("discount")}` : ""}</span>
                   <b>{mb(netRate)} / m²</b>
                 </div>
-                <div className="adv-sub">{t("Customer")}</div>
-                <CustomerFields value={f} onChange={(patch) => setF((p) => ({ ...p, ...patch }))} />
                 {suppliers.length === 0 && <div className="tiny muted">{t("No producers yet. Add them in Advanced Settings → Producers.")}</div>}
               </div>
             )}
