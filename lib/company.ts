@@ -30,6 +30,11 @@ export function companyWithDefaults(c: Company | undefined): typeof COMPANY_DEFA
   };
 }
 
-/** Company name as shown on the calculation sheet: the legal suffix "srl" / "S.r.l." is left out. */
+/** Company name as shown on the calculation sheet: legal suffixes ("srl", "S.r.l.", "(Pvt) Ltd") are left out. */
 export const sheetCompanyName = (name: string) =>
-  name.replace(/[\s,]*\bs\.?\s?r\.?\s?l\b\.?/gi, "").replace(/\s{2,}/g, " ").trim() || name;
+  name
+    .replace(/[\s,]*\bs\.?\s?r\.?\s?l\b\.?/gi, "")
+    .replace(/[\s,]*\(?\s*\bpvt\b\.?\s*\)?\s*\bltd\b\.?/gi, "")
+    .replace(/[\s,]*\bltd\b\.?/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim() || name;

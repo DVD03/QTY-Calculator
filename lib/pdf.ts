@@ -64,12 +64,16 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   // ---- Header: Italy logo on top, Lankan logo below it (left, same size boxes);
   //      title and quotation details on the right ----
   const [lkLogo, itLogo] = await Promise.all([loadImage(`/api/logo/lk?t=${Date.now()}`), loadImage(`/api/logo/it?t=${Date.now()}`)]);
-  const LOGO_W = 58, LOGO_H = 18, TOP = 10, GAP = 4;
-  const putImg = (img: { data: string; w: number; h: number }, x: number, y: number, maxW: number, maxH: number) => {
-    const k = Math.min(maxW / img.w, maxH / img.h);
-    const w = img.w * k, h = img.h * k;
+  const LOGO_W = 58, LOGO_H = 18, TOP = 10, GAP = 5;
+  // Both logos fill exactly the same box (same width and height). A logo whose shape is far
+  // from the box (an unusual upload) is fitted inside it instead, so it is never badly stretched.
+  const putImg = (img: { data: string; w: number; h: number }, x: number, y: number, boxW: number, boxH: number) => {
     const fmt = img.data.startsWith("data:image/png") ? "PNG" : "JPEG";
-    doc.addImage(img.data, fmt, x, y + (maxH - h) / 2, w, h);
+    const ratio = img.w / img.h / (boxW / boxH);
+    if (ratio > 0.8 && ratio < 1.25) { doc.addImage(img.data, fmt, x, y, boxW, boxH); return; }
+    const k = Math.min(boxW / img.w, boxH / img.h);
+    const w = img.w * k, h = img.h * k;
+    doc.addImage(img.data, fmt, x + (boxW - w) / 2, y + (boxH - h) / 2, w, h);
   };
   if (itLogo) putImg(itLogo, L, TOP, LOGO_W, LOGO_H);
   if (lkLogo) putImg(lkLogo, L, TOP + LOGO_H + GAP, LOGO_W, LOGO_H);
