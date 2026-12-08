@@ -29,3 +29,7 @@ export function companyWithDefaults(c: Company | undefined): typeof COMPANY_DEFA
     quoteFooter: String(c?.quoteFooter ?? "").trim() || COMPANY_DEFAULTS.quoteFooter,
   };
 }
+
+/** Company name as shown on the calculation sheet: the legal suffix "srl" / "S.r.l." is left out. */
+export const sheetCompanyName = (name: string) =>
+  name.replace(/[\s,]*\bs\.?\s?r\.?\s?l\b\.?/gi, "").replace(/\s{2,}/g, " ").trim() || name;

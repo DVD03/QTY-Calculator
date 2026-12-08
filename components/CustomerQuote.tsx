@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMoney, round2 } from "@/lib/calc";
-import { companyWithDefaults } from "@/lib/company";
+import { companyWithDefaults, sheetCompanyName } from "@/lib/company";
 import { isLang, makeT, type Lang } from "@/lib/i18n";
 import { buildQuotePdf, downloadQuotePdf } from "@/lib/pdf";
 import type { QuoteView as Q } from "@/lib/quoteView";
@@ -44,7 +44,8 @@ export default function CustomerQuote({ token }: { token: string }) {
   if (err) return <div className="center-msg"><h2>{t("Quotation not found")}</h2><p className="muted">{t("The link may be wrong or the quotation was removed.")}</p></div>;
   if (!q) return <div className="center-msg muted">{t("Loading…")}</div>;
 
-  const co = companyWithDefaults(q.company);
+  const co0 = companyWithDefaults(q.company);
+  const co = { ...co0, name: sheetCompanyName(co0.name) };
   const m = (v: number) => formatMoney(v * q.exchangeRate, q.currencySymbol);
   const created = new Date(q.createdAt);
   const valid = new Date(created.getTime() + 30 * 86400_000);

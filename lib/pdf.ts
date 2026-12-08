@@ -1,6 +1,6 @@
 import { formatMoney, round2 } from "./calc";
 import { makeT, type Lang } from "./i18n";
-import { companyWithDefaults } from "./company";
+import { companyWithDefaults, sheetCompanyName } from "./company";
 
 // Customer quotation PDF. Only customer-facing numbers go in; no costs, markup or profit.
 export interface PdfQuote {
@@ -54,7 +54,7 @@ export async function buildQuotePdf(q: PdfQuote, lang: Lang = "en") {
   const m = (base: number) => formatMoney(base * q.exchangeRate, sym);
   const c0 = companyWithDefaults(q.company);
   // company name without the legal suffix (srl / s.r.l.) on the sheet
-  const c = { ...c0, name: c0.name.replace(/[\s,]*\b(s\.?\s?r\.?\s?l\.?)\s*$/i, "").trim() || c0.name };
+  const c = { ...c0, name: sheetCompanyName(c0.name) };
   const navy: [number, number, number] = [17, 24, 39];
   const red: [number, number, number] = [220, 38, 38];
   const grey: [number, number, number] = [100, 106, 118];
